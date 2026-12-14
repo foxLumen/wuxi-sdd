@@ -1,0 +1,22 @@
+# SDD 工作区隔离配置（安装到消费仓库为 .sdd/worktree.conf；按键值解析，不执行 Shell）
+# 仅允许下列六个键的文本赋值，不展开变量。本文件是「项目相关」的唯一一处；脚本与协议保持项目无关，可整体复用到其他仓库。
+# 所有路径相对仓库根目录，禁止写本机绝对路径。
+
+# worktree 根目录（相对主检出根如 .worktrees，或仓库外 @sibling/<repo>-worktrees / @home/...；仓库内路径须在 .gitignore 中）
+SDD_WORKTREE_DIR=".worktrees"
+
+# 默认基线分支（feature 分支从这里切出、合回这里）。留空 = 主检出当前分支
+SDD_BASE_BRANCH="main"
+
+# feature 分支前缀：<prefix>/<slug>
+SDD_BRANCH_PREFIX="feat"
+
+# 禁止直接实现的分支（基线分支自动加入）
+SDD_PROTECTED_BRANCHES="main master develop"
+
+# 两端均被 Git 忽略的非敏感普通文件，逐段排除密钥、凭据目录和软链接，禁止同步 .env、.ssh 或 .aws 等内容（空格分隔）：新建 worktree 后从主检出同步
+# 例：SDD_WORKTREE_SYNC="local/theme.json"
+SDD_WORKTREE_SYNC=""
+
+# symlink（默认，与主检出共用一份）| copy（各 worktree 独立副本）
+SDD_WORKTREE_SYNC_MODE="symlink"

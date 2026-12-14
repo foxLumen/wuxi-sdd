@@ -1,0 +1,19 @@
+feature_id: "{feature-slug}"
+workitem_id: "{YYYYMMDD}-{HHmmss}-{SSS}-{uuuuuu}"   # 创建时刻精确到微秒，与 spec.md 一致
+created: "YYYY-MM-DD"
+lane: standard         # sketch-implement | standard | extended
+phase: specify         # sketch | specify | clarify | plan | tasks | analyze | implement | review | verify | release | observe | closeout
+status: pending        # pending | draft | in_progress | partial | paused | blocked | awaiting_approval | rework | completed
+risk_level: medium     # low | medium | high
+blocked_by: []         # 阻塞本 feature 的其他 feature-slug 列表
+parallel_with: []      # 可与之并行的其他 feature-slug 列表（由 orchestrator 填写）
+shared_resources: []   # 独占的本机/环境共享资源（如 port:8080, docker:db）
+open_questions: 0      # spec 中未解决的 NEEDS CLARIFICATION 数量
+
+# ---- 工作区隔离（协议 WORKSPACE_ISOLATION.md；由 .sdd/scripts/sdd-worktree.sh create/adopt 输出）----
+base_branch: "main"                  # 从哪切出、合回哪
+feature_branch: "feat/{feature-slug}"
+worktree_name: "{feature-slug}"      # 工作区显示名（Antigravity/Orca/Codex 等 UI 名称；可与目录名、feature_id 不同）
+worktree: ".worktrees/{feature-slug}" # 实际目录路径（仓库相对路径，或 @sibling/... / @home/... / @external/...；禁止绝对路径）
+isolation_override: ""               # 仅跳过独立 worktree 破例在主检出改纯文档/热修时填写原因；独立 worktree 下保持为空
+merged_into: ""                      # 合回完成的分支与方式说明（合入后在主干收口记录，如 "main (merge)"，不回写已合并分支制造死锁）

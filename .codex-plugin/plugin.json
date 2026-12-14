@@ -1,0 +1,37 @@
+{
+  "name": "wuxi-sdd",
+  "version": "0.9.3",
+  "description": "规格驱动开发：草图、规格、计划、任务、实现、独立审查、验证修复闭环、项目 Wiki、角色路由与工作区隔离。",
+  "keywords": [
+    "wuxi-sdd",
+    "sdd",
+    "spec-driven-development",
+    "planning",
+    "tdd",
+    "code-review",
+    "wiki",
+    "workflow",
+    "delivery"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "吾析 SDD",
+    "shortDescription": "规格驱动交付：工作区隔离、角色路由、独立审查与活知识库",
+    "longDescription": "使用 SDD 按复杂度分流、以独立 git worktree 隔离并行开发、按能力角色路由主/子对话、通过 TDD + 独立代码审查 + 证据化验证闭环稳定交付，并沉淀项目级活知识库。",
+    "developerName": "harry.ran",
+    "category": "Coding",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "使用 SDD 草图评估新需求",
+      "启动 SDD 闭环完成开发审查与验证"
+    ],
+    "websiteURL": "https://github.com/foxLumen/wuxi-sdd",
+    "privacyPolicyURL": "https://github.com/foxLumen/wuxi-sdd/blob/master/PRIVACY.md",
+    "brandColor": "#0B7285",
+    "screenshots": []
+  }
+}

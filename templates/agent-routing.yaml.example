@@ -1,0 +1,89 @@
+# SDD Agent 路由配置（可选；安装到消费仓库为 .sdd/agent-routing.yaml）
+# 规则详情见 .sdd/protocol/AGENT_ROUTING.md。本文件留空或删除时，全部按平台默认灵活执行。
+# 禁止写入本机绝对路径或任何密钥。
+#
+# ==================== 使用规则速查 ====================
+# 1. 只配两个字段：
+#    - agent：管「派给哪个执行者」（自带专用工具/权限/专属提示词，如 browser、research、自定义 codegen）
+#             填 main 表示强制留在当前主对话执行，不另开子对话。
+#    - model：管「用哪个大脑」（指定该子对话使用的模型名）。
+#
+# 2. 四种常见组合：
+#    - 只填 agent：派给现成专用执行者（如 agent: browser / agent: codegen），沿用其自带工具与配置。
+#    - 只填 model：派通用子对话并切换到该模型（如 review 配与 coding 不同的强推理模型做交叉盲审）。
+#    - 两者都填：派该 agent 并指定 model（若该 agent 文件自身已锁定模型，如 codegen.md，则不覆盖）。
+#    - agent: main：留在主对话执行；此时若同时写了 model，仅作为推荐提醒（主对话窗口无法自动切模型）。
+#
+# 3. 协议硬纪律（无需在此配置，所有执行者默认遵守）：
+#    - 任意重活均可派子对话起草/执行，但只有主对话负责向用户展示结果、追问不确定点并由用户拍板。
+#    - review 始终使用「新鲜上下文 + 只读权限」；browser 始终「只取证不改业务代码」。
+# ======================================================
+
+# --- 按工作环节配置（均可选；不写则走默认）---
+
+# 需求分析、规格与方案起草（sketch / specify / clarify / plan / tasks / change-control）
+# 轻量头脑风暴可写 agent: main 留主对话；大型规格/方案起草可配 model 派子对话，主对话只展示摘要与歧义点
+analysis:
+  # agent: main
+  # model: opus
+
+# 存量代码调研与影响面摸底（research.md；协议强制只读）
+research:
+  # agent: research          # 例：Antigravity 用 research；Claude Code 用 Explore
+  # model: fast
+
+# 写代码 + 单元测试（wuxi-sdd-implement 与 wuxi-sdd-loop 修复段）
+coding:
+  # agent: codegen           # 例：项目若配了 .cursor/agents/codegen.md 或 .claude/agents/coder.md，在此填名
+  # model: sonnet
+
+# 独立代码与单测有效性审查（wuxi-sdd-review；协议强制新鲜上下文 + 只读）
+review:
+  # agent: reviewer
+  # model: gpt-5             # 推荐配与 coding 异构的强推理模型，降低自审盲区
+
+# 浏览器 L3 点验与截图取证（wuxi-sdd-verify / wuxi-sdd-loop；协议强制只读不改业务代码）
+browser:
+  # agent: browser           # 例：内置 browser 子智能体或 Playwright MCP
+  # model: flash
+
+# 文档同步、事后补录、活知识库与经验台账（wuxi-sdd-wiki）
+docs:
+  # agent: main
+  # model: sonnet
+
+# --- 按具体 Skill 名单独覆写（可选；优先级高于上面的环节配置，平时不用写）---
+# wuxi-sdd-plan:
+#   model: opus
+# wuxi-sdd-tasks:
+#   model: sonnet
+# wuxi-sdd-review:
+#   model: gpt-5
+
+# --- 闭环与知识晋升策略（可选）---
+policies:
+  # 是否要求实现完成后经过独立 wuxi-sdd-review 再进入 verify/merge
+  require_independent_review: true
+  # 同一失败项连续几轮触发三振止损（同时编码子对话连续 2 轮失败须升级回主对话重新定因）
+  max_fix_rounds: 3
+  # wuxi-sdd-loop 范围内验证通过后是否自动 commit（默认 false，需用户显式授权或在此开启）
+  auto_commit_on_pass: false
+  # 项目级经验台账（docs/wiki/lessons.md）同类返工累计命中几次触发「待评估晋升」提醒
+  lesson_promote_threshold: 3
+
+# --- 配图策略（可选；未配置或删去时默认内联 Mermaid，遇复杂图自动协同已安装的画图技能）---
+diagrams:
+  # 默认/兜底内联格式（零依赖、git diff 友好）
+  default: mermaid
+  # 外部画图技能选择：
+  #   - auto（默认）：自动选用当前环境已安装的画图类技能（无则静默回退 default）
+  #   - <skill-name>：显式指定技能名（如 wuxi-fig / excalidraw；未安装时自动回退 default）
+  #   - none：禁用外部画图技能，始终只用 default
+  skill: auto
+  # 外部画图技能触发时机：
+  #   - complex（默认）：简单流程/时序/ER/状态机仍用 default；复杂拓扑/多泳道/评审级视图再调 skill
+  #   - always：只要需要配图就优先用 skill
+  #   - manual：仅当用户显式要求画图/出图时才调 skill
+  trigger: complex
+  # 外部图产物及源码脚本落盘目录（相对 workitem 或 docs/wiki 目录，文档内一律用相对路径引用）
+  output_dir: diagrams

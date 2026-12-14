@@ -1,0 +1,63 @@
+workitems/
+└── {YYYYMMDD}-{feature-slug}/       # 在该 feature 的 worktree 内创建，随 feat/{feature-slug} 提交
+    ├── meta.yaml                    # lane、正交 phase×status、并行依赖、四元组（base_branch/feature_branch/worktree_name/worktree）
+    │
+    ├── inputs/                      # 本次需求/修复原始输入快照（Phase A 入口一次性固化，下游只读）
+    │   ├── SOURCES.md               # 来源索引表（SRC-xxx、原链接/文件、拉取日期、版本、脱敏状态）
+    │   ├── *.md                     # 在线文档静态快照、PDF/Office 提取摘要
+    │   └── assets/                  # 关键原型图、报错截图（大二进制/敏感原件不入 git）
+    │
+    ├── sketch.md                    # 简易流入口（wuxi-sdd-sketch 产物）
+    │
+    ├── spec.md                      # 需求规格（wuxi-sdd-specify 产物）
+    ├── clarify.md                   # 歧义澄清（wuxi-sdd-clarify-analyze 产物，可选）
+    │
+    ├── plan.md                      # 技术方案（wuxi-sdd-plan 产物）
+    ├── data-model.md                # 数据模型（wuxi-sdd-plan 产物，按需）
+    ├── contracts/                   # 接口契约（wuxi-sdd-plan 产物，按需）
+    │   └── {endpoint}.md
+    ├── diagrams/                    # 外部画图技能产物与脚本（按 .sdd/agent-routing.yaml 的 diagrams 配置，默认文档内联 Mermaid）
+    ├── research.md                  # 代码调研（wuxi-sdd-plan 产物，只读调研子对话）
+    │
+    ├── tasks.md                     # 任务清单（wuxi-sdd-tasks 产物）
+    ├── subagent-prompts/            # 子智能体提示词（并行模式，按需）
+    │   ├── phase-3.md               # User Story 1 子智能体
+    │   └── phase-4.md               # User Story 2 子智能体
+    │
+    ├── analysis.md                  # 一致性分析（wuxi-sdd-analyze 产物，可选）
+    ├── review.md                    # 独立代码与测试审查（wuxi-sdd-review 产物）
+    │
+    ├── verify-log.md                # 验证-修复轮次日志与范围外问题登记（wuxi-sdd-loop 产物，按需）
+    ├── verify-failures.md           # 三振失败或无法自动化项追踪（wuxi-sdd-loop 产物，按需）
+    ├── verify.md                    # 正式验证报告（wuxi-sdd-verify 产物）
+    ├── evidence/                    # 截图、日志、输出证据附件
+    └── release.md                   # 发布前审查 + 部署留痕与上线观察（wuxi-sdd-release-review 产物）
+
+docs/raw/
+├── INDEX.md                         # 项目级跨需求只读原料索引（wuxi-sdd-wiki ingest，含 SRC-xxx）
+├── *.md                             # 第三方协议、行业规范、旧系统说明等只读快照/提取稿
+└── assets/                          # 项目级参考图（大文件/敏感原件放 .gitignore 或外部链接）
+
+docs/wiki/
+├── INDEX.md                         # 项目活知识库入口索引（wuxi-sdd-wiki）
+├── lessons.md                       # 项目级返工/踩坑经验台账与频次晋升池（wuxi-sdd-wiki sync）
+├── architecture.md                  # 架构与数据流现状
+├── environment.md                   # 本地与测试环境速查
+├── glossary.md                      # 领域术语与状态枚举
+├── domain/                          # 核心业务域文档
+├── decisions/                       # 架构决策记录（ADR）
+└── diagrams/                        # 项目级架构/拓扑图及脚本（按 .sdd/agent-routing.yaml 的 diagrams 配置，默认文档内联 Mermaid）
+
+workitems/
+└── .conflict-log.md                 # 多 feature 冲突与共享资源排期（wuxi-sdd-orchestrator 产物）
+
+.worktrees/
+└── {feature-slug}/                  # 该 feature 的 git worktree（feat/{feature-slug}；.gitignore）
+    └── ...                          # 上述 workitems/ 与代码改动均在此目录内
+
+.sdd/
+├── constitution.md                  # 项目级工程宪章（wuxi-sdd-constitution 产物）
+├── worktree.conf                    # 工作区隔离配置
+├── agent-routing.yaml               # 扁平 agent / model 路由、policies 与 diagrams 配图配置（可选）
+├── protocol/                        # SDD_PROTOCOL.md / WORKSPACE_ISOLATION.md / AGENT_ROUTING.md
+└── scripts/sdd-worktree.sh          # create / adopt / check / status / sync / rebase / merge / remove / prune
