@@ -1,23 +1,37 @@
-# 示例 · 防止预约被重复核销
+# Two scans of one booking code
 
-虚构场景。一位顾客出示预约码，两位工作人员几乎同时扫码。第一次核销成功，第二次返回已使用，后台只保留一条核销记录。
+[Home](../README.md) · [简体中文](reservation.zh-CN.md)
 
-| 环节 | 示例请求 | 预期交付 |
-|---|---|---|
-| 草图 | 用 wuxi-sdd-sketch 判断是否需要走完整规格流程 | 范围、未知问题与推荐流程 |
-| 规格 | 写出并发扫码、重复请求及无效码的验收条件 | 工作项内的 spec.md，列出可执行断言 |
-| 规划 | 标出状态转换、原子写入点和回滚方式 | plan.md 与数据模型 |
-| 实现 | 先写能复现并发扫码的失败测试，再实现任务 | 功能分支上的测试与实现 |
-| 审查 | 只读核对并发、日志脱敏及错误提示 | review.md 和复测建议 |
-| 验证 | 重放两个并发请求并查验记录数 | verify.md 记录真实执行结果 |
+Two staff members scan booking R-204 at once. Even if one sees “checked in” and the other sees “already used,” the service might have written two rows. Check the database after both transactions finish.
 
-先在测试项目查看 `.sdd/scripts/sdd-worktree.sh status`，确认基线与分支用途。创建工作区会写入目录并创建或签出分支。合并前人工核对变更和测试结果。此示例不执行合并、清理或发布。
+## Acceptance criterion
 
-无外部绘图技能时，在方案中保留下图。若已另装 Wuxi Fig，可以用它画多泳道协作图，将脚本和 SVG 放在工作项目录中。
+Record this as `AC-001` in `spec.md`. For two simultaneous scans of a valid, unused code, both conditions must hold.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Valid
-    Valid --> Used: 首次核销
-    Used --> Used: 重复扫码，返回已使用
-```
+- Exactly one scan succeeds and the other returns “already used.” Either scan can win.
+- The booking is marked as used and exactly one new check-in exists for it.
+
+![Two scans of one booking. A succeeds, B gets an already-used response and the check-in count increases from zero to one.](../images/check-in.en.svg)
+
+## Implementation and tests
+
+In `plan.md`, `PLAN-001` updates the booking only while it is valid and inserts the check-in in the same transaction. Task `T-001` in `tasks.md` calls for reproducing the duplicate write before changing the implementation.
+
+| TEST-ID | AC | Type | Assertion |
+| --- | --- | --- | --- |
+| TEST-001 | AC-001 | unit | A previously used code cannot create another check-in |
+| TEST-002 | AC-001 | integration | Release both requests from the same barrier. Check both responses and count the rows after commit |
+
+Use `review.md` to record whether the test really runs concurrently, whether it uses this worktree’s test database and whether both requests could write a row.
+
+## Keep the first failure
+
+This fictional excerpt from `verify-log.md` illustrates the IDs. For a real run, also record the time, command, exit code and redacted artifacts. Leave unrun checks pending with no evidence ID.
+
+| TEST-ID | AC | Type | EVID-ID | Observation |
+| --- | --- | --- | --- | --- |
+| TEST-002 | AC-001 | integration | EVID-001 | First run failed. The database gained two rows |
+| TEST-001 | AC-001 | unit | EVID-002 | After the fix, a used code produced no new row |
+| TEST-002 | AC-001 | integration | EVID-003 | After the fix, one success, one rejection and one new row |
+
+The final `verify.md` references `TEST-001 / EVID-002` and `TEST-002 / EVID-003`. The original failure remains in the log under `EVID-001`.

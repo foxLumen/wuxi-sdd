@@ -17,7 +17,7 @@
 | 拆任务 | `wuxi-sdd-tasks` | 技术专家 | `analysis` | `tasks.md`（含并行分组 + 子智能体提示词） |
 | 实现 | `wuxi-sdd-implement` | 软件工程师 | `coding` | 代码 + 单元测试（串行或并行模式） |
 | 代码审查 | `wuxi-sdd-review` | 代码审查工程师 | `review`（强制新鲜只读） | `review.md` |
-| 验证 | `wuxi-sdd-verify` | 测试工程师 | `browser`（L3 只读取证） | `verify.md` + `evidence/`（合回后衔接 `wuxi-sdd-wiki:sync`） |
+| 验证 | `wuxi-sdd-verify` | 测试工程师 | `browser`（L3 只读取证） | `verify.md` + `verify-log.md` + `evidence/`（合回后衔接 `wuxi-sdd-wiki:sync`） |
 
 ### 简易流（改动文件 ≤ 3 / 单点配置 / 原型）
 

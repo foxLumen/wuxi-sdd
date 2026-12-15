@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: 0.9.3
+# version: 0.10.0
 # author: harry.ran
 """Integration tests use throwaway repositories with no remote or user configuration."""
 import json
@@ -12,6 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "scripts/install-to-project.sh"
+CLI = ROOT / "sdd.sh"
 
 
 class Project(unittest.TestCase):
@@ -23,14 +24,17 @@ class Project(unittest.TestCase):
         self.repo.mkdir()
         self.env = dict(HOME=str(self.base), PATH=os.environ["PATH"], GIT_CONFIG_NOSYSTEM="1",
                         GIT_CONFIG_GLOBAL=os.devnull, LC_ALL="C", GIT_TERMINAL_PROMPT="0")
-        self.call("git", "init", "-q", "-b", "main")
+        self.call("git", "init", "-q", "-b", "master")
         self.conf = self.repo / ".sdd/worktree.conf"
         self.tool = self.repo / ".sdd/scripts/sdd-worktree.sh"
 
-    def call(self, *args, ok=True, cwd=None):
+    def call(self, *args, ok=True, cwd=None, code=None):
         proc = subprocess.run(args, cwd=cwd or self.repo, env=self.env, timeout=30,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8")
-        self.assertEqual(proc.returncode == 0, ok, (args, proc.stdout))
+        if code is None:
+            self.assertEqual(proc.returncode == 0, ok, (args, proc.stdout))
+        else:
+            self.assertEqual(proc.returncode, code, (args, proc.stdout))
         return proc.stdout
 
     def install(self, *args, **kwargs):
@@ -43,6 +47,57 @@ class Project(unittest.TestCase):
         self.call("git", "add", ".")
         self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                   "commit", "-qm", "Isolated test fixture")
+
+    def test_cli_fresh_install_and_worktree(self):
+        self.env["LC_ALL"] = "C.UTF-8"
+        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                  "commit", "--allow-empty", "-qm", "Existing project")
+        self.assertIn(".sdd/", self.call("bash", CLI, "doctor", code=1))
+        self.assertIn("wuxi-sdd-sketch", self.call("bash", CLI, "init", "--dry-run"))
+        self.call("bash", CLI, "init", "--unknown", ok=False)
+        self.assertFalse((self.repo/".agents").exists())
+        self.assertFalse((self.repo/".sdd").exists())
+        self.assertFalse((self.repo/".gitignore").exists())
+        summary = self.call("bash", CLI, "init")
+        self.assertIn("15 project skills", summary)
+        self.assertRegex(summary, r"master lacks \d+ files")
+        self.assertIn("Installed here", summary)
+        self.assertIn("纳入 master。", summary)
+        self.assertLess(len(summary.splitlines()), 10)
+        self.assertEqual(self.call("git", "diff", "--cached", "--name-only"), "")
+        self.assertIn("master lacks", self.call("bash", CLI, "doctor", code=2))
+        self.baseline()
+        self.assertIn("match master", self.call("bash", CLI, "doctor"))
+        self.assertIn("match master", self.call("bash", CLI, "init"))
+        self.assertEqual(self.call("git", "status", "--porcelain"), "")
+        self.call(self.tool, "create", "check-in")
+        wt = self.repo/".worktrees/check-in"
+        self.assertIn("match master", self.call("bash", CLI, "doctor", cwd=wt))
+
+    def test_doctor_counts_only_missing_files(self):
+        self.baseline()
+        path = ".sdd/LICENSE"
+        self.call("git", "rm", "--cached", path)
+        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                  "commit", "-qm", "Omit one installed file")
+        self.assertIn("master lacks " + path, self.call("bash", CLI, "doctor", code=2))
+
+    def test_doctor_rejects_incomplete_project(self):
+        self.baseline()
+        skill = self.repo/".agents/skills/wuxi-sdd-verify/SKILL.md"
+        skill.unlink()
+        self.assertIn("wuxi-sdd-verify", self.call("bash", CLI, "doctor", ok=False))
+        self.assertFalse(skill.exists())
+        self.tool.chmod(0o644)
+        self.call("bash", CLI, "init")
+        self.assertTrue(os.access(self.tool, os.X_OK))
+        self.conf.write_text('SDD_BASE_BRANCH="missing"\n')
+        self.assertIn("missing", self.call("bash", CLI, "doctor", ok=False))
+        self.conf.write_text('SDD_BASE_BRANCH="master"\n')
+        self.assertIn("differs", self.call("bash", CLI, "doctor", code=2))
+        (self.repo/".gitignore").unlink()
+        self.assertIn(".gitignore", self.call("bash", CLI, "doctor", ok=False))
+        self.assertFalse((self.repo/".gitignore").exists())
 
     def test_install_and_backup(self):
         preview = self.install("--dry-run")
@@ -140,11 +195,41 @@ class Project(unittest.TestCase):
         for cmd in ("check", "sync", "merge", "remove", "rebase", "create", "adopt"):
             self.assertIn("无效 slug", self.call(self.tool, cmd, "../bad", ok=False))
 
+    def test_default_base_branch(self):
+        self.baseline()
+        self.assertIn('SDD_BASE_BRANCH="master"', self.conf.read_text().splitlines())
+        meta = self.repo/".sdd/templates/workitem/meta.yaml"
+        self.assertIn('base_branch: "master"', meta.read_text())
+        self.assertNotIn("未找到本地 master", self.install("--dry-run"))
+        self.call("git", "switch", "-q", "-c", "topic")
+        self.assertIn('base_branch: "master"', self.call(self.tool, "create", "default"))
+        wt = self.repo/".worktrees/default"
+        self.assertTrue((wt/".sdd/scripts/sdd-worktree.sh").is_file())
+        self.assertTrue((wt/".agents/skills/wuxi-sdd-sketch/SKILL.md").is_file())
+        self.conf.write_text("# no base configured\n")
+        self.assertIn('base_branch: "master"', self.call(self.tool, "create", "unset"))
+        self.conf.write_text('SDD_BASE_BRANCH=""\n')
+        self.assertIn('base_branch: "topic"', self.call(self.tool, "create", "current"))
+        self.call("git", "switch", "-q", "--detach")
+        self.assertIn('base_branch: "master"', self.call(self.tool, "create", "detached"))
+
+    def test_custom_base_survives_update(self):
+        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                  "commit", "--allow-empty", "-qm", "Existing project")
+        self.call("git", "branch", "-m", "main")
+        self.assertIn("未找到本地 master", self.install("--dry-run"))
+        self.assertIn("未找到本地 master", self.install())
+        self.assertIn("基线分支不存在：master", self.call(self.tool, "create", "missing", ok=False))
+        self.conf.write_text('SDD_BASE_BRANCH="main"\n')
+        self.baseline()
+        self.assertEqual(self.conf.read_text(), 'SDD_BASE_BRANCH="main"\n')
+        self.assertIn('base_branch: "main"', self.call(self.tool, "create", "custom"))
+
     def test_worktrees(self):
         self.baseline()
         (self.repo/"local").mkdir()
         (self.repo/"local/theme.json").write_text("{}")
-        self.conf.write_text('SDD_WORKTREE_SYNC="local/theme.json"\nSDD_BASE_BRANCH="main"\n')
+        self.conf.write_text('SDD_WORKTREE_SYNC="local/theme.json"\n')
         self.call(self.tool, "create", "a.b")
         wt = self.repo/".worktrees/a.b"
         self.assertTrue((wt/"local/theme.json").is_symlink())
@@ -249,11 +334,31 @@ class Project(unittest.TestCase):
         for name in ("plan", "tasks", "verify"):
             text = (templates/(name+".md")).read_text()
             self.assertEqual(set(re.findall(r"\bAC-\d{3}\b", text)), set(ids), name)
-        pattern = r"\| (AC-\d{3}) \| (unit|integration|e2e) \|"
+        pattern = r"\| (TEST-\d{3}) \| (AC-\d{3}) \| (unit|integration|e2e) \|"
         planned = re.findall(pattern, (templates/"plan.md").read_text())
-        verified = re.findall(pattern, (templates/"verify.md").read_text())
-        self.assertEqual({ac for ac, kind in planned}, set(ids))
-        self.assertCountEqual(planned, verified)
+        self.assertEqual({ac for test, ac, kind in planned}, set(ids))
+        self.assertEqual(len({test for test, ac, kind in planned}), len(planned))
+        log = (templates/"verify-log.md").read_text()
+        rows = re.findall(pattern + r" (EVID-\d{3}) \|", log)
+        self.assertCountEqual(planned, [row[:3] for row in rows])
+        self.assertEqual(len({row[3] for row in rows}), len(planned))
+        report = (templates/"verify.md").read_text()
+        pending = re.findall(pattern + r" (?:\| ){5}待验证 \|", report)
+        self.assertCountEqual(planned, pending)
+        self.assertNotRegex(report, r"EVID-\d{3}")
+        self.assertNotIn("| pass |", log + report)
+
+    def test_booking_example(self):
+        for name in ("reservation.md", "reservation.zh-CN.md"):
+            text = (ROOT/"examples"/name).read_text()
+            rows = re.findall(r"\| (TEST-\d{3}) \| (AC-\d{3}) \| (\w+) \| (EVID-\d{3}) \|", text)
+            self.assertEqual(rows, [
+                ("TEST-002", "AC-001", "integration", "EVID-001"),
+                ("TEST-001", "AC-001", "unit", "EVID-002"),
+                ("TEST-002", "AC-001", "integration", "EVID-003"),
+            ], name)
+            for test, _, _, evidence in rows[1:]:
+                self.assertIn(f"{test} / {evidence}", text)
 
     def test_literal_slug_and_registered_path(self):
         self.baseline()

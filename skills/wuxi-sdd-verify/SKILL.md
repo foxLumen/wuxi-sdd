@@ -3,7 +3,7 @@ name: wuxi-sdd-verify
 description: 对实现结果做证据化验证，输出通过/失败结论与缺口清单，支持浏览器子智能体分离取证，并在合回后衔接 wuxi-sdd-wiki 统一收口。
 license: MIT
 metadata:
-  version: "1.6.0"
+  version: "1.7.0"
   author: harry.ran
   role: 测试工程师
 ---
@@ -20,7 +20,7 @@ metadata:
 ## 输入
 
 - `workitems/{YYYYMMDD}-{feature-slug}/spec.md`（验收标准 AC / 成功标准 SC；简易流可为 `sketch.md`）
-- `workitems/{YYYYMMDD}-{feature-slug}/tasks.md`（任务完成状态，如有）
+- `plan.md` 中的测试计划与 `tasks.md` 中的任务完成状态（如有）
 - 可选：`workitems/{YYYYMMDD}-{feature-slug}/review.md`、`verify-log.md`、`.sdd/constitution.md`
 - 当前 worktree 代码与测试结果
 
@@ -28,12 +28,12 @@ metadata:
 
 0. **工作区门禁**：`.sdd/scripts/sdd-worktree.sh check {feature-slug}` 退出码 0，且当前 HEAD 为待验证的最终实现 commit；否则停止（验证必须在实现所在的 worktree 内进行，不得在主检出「顺手验」）。在 `verify.md` 头部记录 worktree / 分支 / HEAD 短哈希。
 1. 读取 `spec.md`（或 `sketch.md`）中所有 AC 和 SC。
-2. 逐条验证：运行单测/构建/静态检查，记录真实命令和退出码。
+2. 按计划或草图中的 TEST 与 AC 逐条核对。同一工作区内，最后一次相关代码改动后的有效记录可以直接引用。缺少记录或结果过期时再执行。每次执行在 `verify-log.md` 追加一行，记录 TEST、AC、类型、工作项内唯一的 EVID、时间、命令或操作、实际退出码、结果及附件。重试保留失败记录，分配新的 EVID。
 3. 按变更类型补齐证据：unit / integration / contract / L3 浏览器（委派浏览器子对话）/ screenshot / 性能 / 安全。
    - 需要本地栈（端口 / 容器 / 数据库）时，先 `sdd-worktree.sh status` 确认没有其他 worktree 正在占用；启动的服务必须由**本 worktree** 构建的产物提供，并写入 `verify.md`「共享资源占用」。
 4. 若 `.sdd/constitution.md` 启用了特定技术栈基线（如 Java/Spring 的 `spring-code-style`、`spring-javaformat`），核查对应风格/格式化与 UT 覆盖（正常/边界/异常）。
 5. 汇总通过项、失败项、已知缺口及范围外问题（如有），写入 `verify.md` 并同步更新 `meta.yaml`：验证中 `phase: verify, status: in_progress`（分批取证为 `partial`）；`pass` 置 `phase: verify, status: completed`；`conditional_pass` 待签字置 `status: awaiting_approval`（签字后 `completed`）；`fail` 拨回 `phase: implement, status: rework`。
-6. 输出最终结论（`pass` / `fail` / `conditional_pass`）。
+6. `verify.md` 逐项引用日志中最近一次有效执行的 EVID。未执行的测试标为待验证，证据和退出码留空。输出最终结论（`pass` / `fail` / `conditional_pass`）。
 7. 按下方「Commit 与合回策略」处理产物。
 
 ## 实现约束
@@ -46,22 +46,23 @@ metadata:
 ## 质量门禁
 
 - `check` 未通过、或证据来自其他 worktree / 主检出的产物 → 停止，不得输出 `pass`。
-- 每条 AC 没有对应命令或交互证据 → 停止，不得输出 `pass`。
+- 任一验收条件缺少测试、测试缺少真实通过记录，或报告中的 TEST、AC、EVID 与日志不一致 → 不得输出 `pass`。
 - 测试命令不可执行（路径不存在、命令报错）→ 记录实际错误，不假设通过。
 
 ## 输出文件
 
 - `workitems/{YYYYMMDD}-{feature-slug}/verify.md`（按 `.sdd/templates/workitem/verify.md` 填写）
+- `workitems/{YYYYMMDD}-{feature-slug}/verify-log.md`（按 `.sdd/templates/workitem/verify-log.md` 逐次追加）
 - 按需：`workitems/{YYYYMMDD}-{feature-slug}/evidence/`（截图、日志、输出附件）
 
 ## Commit 与合回策略
 
-**核心原则：verify 产物（`verify.md` / `meta.yaml`）须随最终验收状态一并提交；修复循环的每次 fix 提交须带 `tasks.md`。**
+**核心原则：verify 产物（`verify.md` / `verify-log.md` / `meta.yaml`）须随最终验收状态一并提交；修复循环的每次 fix 提交须带 `tasks.md`。**
 
 ### 情形 A：首次验证即通过（无 fix）
 
 ```bash
-git add workitems/<feature>/verify.md \
+git add workitems/<feature>/verify.md workitems/<feature>/verify-log.md \
         workitems/<feature>/meta.yaml \
         workitems/<feature>/tasks.md   # 若有范围外 ISS 追加
 git commit -m "docs(sdd): <feature> 验收记录（PASS）"
@@ -75,7 +76,7 @@ git add <修复的代码与测试文件> workitems/<feature>/tasks.md
 git commit -m "fix(<scope>): <简述问题>（verify 发现）"
 
 # Step 2 — 重新运行验证，通过后提交 verify 结论
-git add workitems/<feature>/verify.md workitems/<feature>/meta.yaml
+git add workitems/<feature>/verify.md workitems/<feature>/verify-log.md workitems/<feature>/meta.yaml
 git commit -m "docs(sdd): <feature> 验收记录（PASS，经 fix 后通过）"
 ```
 

@@ -1,33 +1,33 @@
 # Wuxi SDD · 吾析
 
-Turn a requested change into a specification, a testable plan, an independent review and a verified delivery. The 15 skills, templates and workflow guidance are in Chinese. [中文使用指南](README.zh-CN.md) · [Skill selection](skills/INDEX.md) · [Example](examples/reservation.md)
+**English** · [简体中文](README.zh-CN.md)
 
-## Try it in a disposable project first
+Wuxi SDD gives your coding agent a separate Git worktree for each change. Before merging, you can trace an acceptance criterion to the test, the result and the review notes. The skills and templates are in Chinese.
 
-Use a trusted checkout with a commit, Bash 3.2+, standard Unix tools and recent Git (2.30+ recommended). Run from this package root. Set PROJECT to your intended Git worktree root.
+## Can two scans create two check-ins?
+
+Two staff members scan the same booking code at once. One sees “Checked in” and the other sees “Already used.” Both answers look right, even if the database recorded two visits.
+
+In the [booking example](examples/reservation.md), `AC-001` requires exactly one new row. The same concurrency test, `TEST-002`, runs twice.
+
+- The first run (`EVID-001`) fails. The database contains two new rows.
+- After the fix, the rerun (`EVID-003`) passes with one new row. The report cites this result and the log keeps the original failure.
+
+## Install in your project
+
+> Install Wuxi SDD from <https://github.com/foxLumen/wuxi-sdd> in this project. Run `sdd.sh init --dry-run` first. If no local edits would be overwritten, run `sdd.sh init`. Leave the changes uncommitted.
+
+Or run these commands from the target Git project root. If you already have a copy in `../wuxi-sdd`, use only the second line.
 
 ```sh
-: "${PROJECT:?Set PROJECT to your project root first}"
-./scripts/install-to-project.sh "$PROJECT" --with-skills --dry-run
-./scripts/install-to-project.sh "$PROJECT" --with-skills
-(cd "$PROJECT" && .sdd/scripts/sdd-worktree.sh status)
+git clone --depth 1 https://github.com/foxLumen/wuxi-sdd.git ../wuxi-sdd &&
+bash ../wuxi-sdd/sdd.sh init
 ```
 
-Review the preview before running the second command. Set `SDD_BASE_BRANCH` in `.sdd/worktree.conf` to the integration branch before creating worktrees. Configuration is text only. Omit `--with-skills` if your agent already provides the skills.
+`init` installs 15 skills and the `.sdd/` project files. A warning about missing files on the base branch (default `master`) still lets you try the skills here. A new worktree only gets committed files. See the [installation guide](guide.md).
 
-- The installer copies project assets into `.sdd/` and adds `.worktrees/` to `.gitignore` when absent. The optional skills go in `.agents/skills/wuxi-sdd-*/`.
-- Both installation modes copy `.sdd/LICENSE` and `.sdd/THIRD_PARTY_NOTICES.md`. Keep these notices with redistributed files. For a standalone skill, include the [MIT license](LICENSE) with its directory.
-- Use an ignored project directory, `@home/...` or `@sibling/...` for `create --dir` and `SDD_WORKTREE_DIR`. Absolute paths, parent traversal, Git metadata directories and symlinks are rejected. Sync only files ignored at both ends. The full path is checked for credential directories and common key files.
-- For an update, repeat the preview and install. Existing routing and worktree configurations are preserved. Different managed files are backed up under the Git directory before replacement. The installer prints the location. Compare the backup with the new files before restoring individual files. A failed post-install check does not roll back copies.
-- For removal, review the preview against your installation record or version control. Remove only installed copies and restore pre-existing files from the backup. Keep project policies, work items, knowledge, custom settings and active worktrees. Remove the ignore entry only if the installer added it and you no longer need it.
-- The supported entry point for this build is the project installer on macOS. Client discovery, marketplace installation, other operating systems and online services are not certified. Plugin manifests alone do not register a marketplace.
+Reopen the project in an agent that reads `.agents/skills/` and try this prompt.
 
-## Start small
+> Use wuxi-sdd-sketch to list risks and acceptance criteria for two staff members scanning the same booking code at once. Leave files and branches untouched.
 
-Ask your agent to sketch a change. For larger changes use specify → plan → tasks → implement → review → verify. Approve branch operations separately. Keep merge and cleanup under your control. Automatic migration of an existing worktree is disabled. Keep the original checkout until local files, staged changes and history are accounted for.
-
-Diagram output falls back to inline Mermaid. To disable external drawing skills, set `diagrams.skill` to `none`. To use Wuxi Fig, install it separately and set the field to `wuxi-fig`. The setting routes an agent, it does not download software.
-
-[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [MIT](LICENSE)
-
-Maintained by harry.ran · [Contact](mailto:cchr01@proton.me)
+[Skill index](skills/INDEX.md) · [Setup and tool comparison](guide.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Spec Kit attribution](THIRD_PARTY_NOTICES.md)

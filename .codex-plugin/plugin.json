@@ -1,6 +1,6 @@
 {
   "name": "wuxi-sdd",
-  "version": "0.9.3",
+  "version": "0.10.0",
   "description": "规格驱动开发：草图、规格、计划、任务、实现、独立审查、验证修复闭环、项目 Wiki、角色路由与工作区隔离。",
   "keywords": [
     "wuxi-sdd",

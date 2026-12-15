@@ -5,8 +5,8 @@
 # worktree 根目录（相对主检出根如 .worktrees，或仓库外 @sibling/<repo>-worktrees / @home/...；仓库内路径须在 .gitignore 中）
 SDD_WORKTREE_DIR=".worktrees"
 
-# 默认基线分支（feature 分支从这里切出、合回这里）。留空 = 主检出当前分支
-SDD_BASE_BRANCH="main"
+# 新工作项默认从 master 切出并合回。其他项目可指定集成分支，显式留空时跟随主检出当前分支。
+SDD_BASE_BRANCH="master"
 
 # feature 分支前缀：<prefix>/<slug>
 SDD_BRANCH_PREFIX="feat"

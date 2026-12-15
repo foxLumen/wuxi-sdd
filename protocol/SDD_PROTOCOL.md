@@ -28,10 +28,10 @@ Agents may use different tools, but they must produce the same IDs, state transi
 |---|---|---|
 | `FR-xxx` | Functional requirement | `spec.md` |
 | `NFR-xxx` | Non-functional requirement | `spec.md` |
-| `AC-xxx` | Acceptance criterion | `spec.md` |
+| `AC-xxx` | Acceptance criterion | `spec.md` or `sketch.md` |
 | `PLAN-xxx` | Technical plan item | `plan.md` |
 | `T-xxx` | Implementation or verification task | `tasks.md` |
-| `TEST-xxx` | Test case or check | `plan.md`, `verify.md` |
+| `TEST-xxx` | Test case or check | `plan.md` or `sketch.md`, `verify-log.md`, `verify.md` |
 | `EVID-xxx` | Evidence record | `verify.md`, `verify-log.md` |
 | `ISS-xxx` | Out-of-scope or historical issue (record only) | `verify-log.md`, `tasks.md` |
 | `RISK-xxx` | Risk or release concern | `clarify.md`, `release.md` |
@@ -155,6 +155,12 @@ Agents may add evidence but must not remove required evidence without recording 
 approved risk in `release.md` or `verify.md`.
 
 ## Evidence Rules
+
+Keep the same `TEST` and `AC` IDs from the plan through the log and final report.
+For a lightweight change without a plan, assign these IDs in the sketch.
+Give each execution a new `EVID` ID within the work item. Append retries to
+`verify-log.md` without replacing failed runs. In `verify.md`, reference the
+latest applicable run for each test. Leave unrun checks pending with no evidence ID.
 
 Every evidence record in `verify.md` or `verify-log.md` must include:
 

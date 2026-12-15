@@ -8,7 +8,7 @@ description: >-
 disable-model-invocation: true
 license: MIT
 metadata:
-  version: "1.5.1"
+  version: "1.6.0"
   author: harry.ran
   role: 交付闭环编排者
 ---
@@ -164,7 +164,7 @@ L1/L2 单测与静态检查  →  L3 浏览器/人工点验 + 接口验证  → 
 | **三振止损** | 同一 AC / V-ID / 问题 **连续 ≥ 3 轮**修复仍失败 → 写入 `verify-failures.md`（含已尝试方案与根因假设）并将 `meta.yaml` 置为 `status: blocked` → **停止自动修复** → 上报主对话/用户重新定因或改策略 |
 | **环境优先** | 报错先核对服务健康状态、日志与构建产物是否来自本 worktree |
 | **最小 diff** | 只修当前失败项，不顺手重构无关代码 |
-| **每轮留痕** | 写入 `verify-log.md`：执行命令、退出码、通过/失败摘要、根因 |
+| **每轮记录** | 在 `verify-log.md` 沿用计划或草图的 TEST 和 AC，每次执行分配新 EVID，记录时间、命令、退出码、实测结果、附件及失败原因。重试时保留原记录。 |
 | **范围外只登记** | 与本期 spec/tasks 无关的失败项转入下方隔离规则，**不在本轮 diff 中顺手修** |
 
 #### 历史 / 范围外问题隔离登记
@@ -212,8 +212,8 @@ L1/L2 单测与静态检查  →  L3 浏览器/人工点验 + 接口验证  → 
 
 ### Phase D：正式验证与收尾
 
-1. 委托 `wuxi-sdd-verify` 生成或更新 `verify.md` 正式结论（`pass` / `conditional_pass` / `fail`）；A2 可做增量验证并更新对应 AC/V-ID。
-2. 结论落盘后提交 `verify.md` / `meta.yaml` 更新（遵循下方 Commit 策略）。
+1. 委托 `wuxi-sdd-verify` 更新 `verify.md`，按 TEST 和 AC 引用每项测试最近一次有效的 EVID。已有执行记录直接引用，实际重跑才分配新编号。A2 可做增量验证并更新对应 AC/V-ID。
+2. 按下方提交策略处理 `verify.md`、`verify-log.md` 和 `meta.yaml` 的改动。
 3. **内置统一知识收口（`wuxi-sdd-wiki` `sync` 模式，一次完成对账、归并与经验沉淀）**：
    - 自动调用 `wuxi-sdd-wiki`（`sync`），按产出物去向一次过三步（无对应内容即标「无增量」跳过）：
      - ① 核对代码-文档一致性与越界检查；

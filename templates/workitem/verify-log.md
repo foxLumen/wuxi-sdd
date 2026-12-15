@@ -3,7 +3,7 @@
 **Feature**: `{feature-slug}`
 **Worktree / Branch**: `.worktrees/{feature-slug}` · `feat/{feature-slug}`
 
-> 用于 `wuxi-sdd-loop` / `wuxi-sdd-verify` 记录每轮验证命令、退出码、修复循环轨迹及范围外问题隔离登记。
+每次执行追加一行。重跑时保留原 TEST 和 AC，另分配一个 EVID。
 
 ---
 
@@ -13,12 +13,16 @@
 
 - **范围**：`[AC-xxx / V-xxx / 修复 AC]`
 - **环境与产物来源**：`[本地/测试栈，确认来自当前 worktree]`
-- **执行命令与结果**：
 
-| EVID-ID | 层级 | 命令 / 手段 | 退出码 | 结果 | 备注 / 附件 |
-|---|---|---|---|---|---|
-| EVID-001 | L1/L2 | `[命令]` | 0 | pass | |
-| EVID-002 | L3 | `[浏览器点验/接口断言]` | 0 | pass | `evidence/...` |
+下表为编号示例。只保留实际执行的检查，按运行顺序填写。
+
+| TEST-ID | AC | 类型 | EVID-ID | 执行时间 | 命令或操作 | 退出码 | 实测结果或附件 | 结论 |
+|---|---|---|---|---|---|---|---|---|
+| TEST-001 | AC-001 | unit | EVID-001 | [时间] | `[命令]` | | | |
+| TEST-002 | AC-001 | integration | EVID-002 | [时间] | `[命令]` | | | |
+| TEST-003 | AC-002 | e2e | EVID-003 | [时间] | `[命令]` | | `evidence/...` | |
+| TEST-004 | AC-003 | unit | EVID-004 | [时间] | `[命令]` | | | |
+| TEST-005 | AC-004 | integration | EVID-005 | [时间] | `[命令]` | | | |
 
 - **失败根因与修复摘要**（有失败时填写）：
 - **本轮提交**：`[commit hash 或待确认]`

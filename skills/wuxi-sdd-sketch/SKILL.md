@@ -3,7 +3,7 @@ name: wuxi-sdd-sketch
 description: 需求模糊时快速梳理骨架、自动检索项目知识库并固化单次外部输入，判断是否走简易流、标准流或扩展流，给出下一步推荐路径。
 license: MIT
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
   author: harry.ran
   role: 产品经理
 ---
@@ -23,6 +23,8 @@ metadata:
 - 自动前置检索：`docs/wiki/INDEX.md`、`docs/wiki/lessons.md`（及按需 `docs/raw/INDEX.md`）
 
 ## 工作流程
+
+如果用户明确要求只讨论、不写文件或不建分支，只读查看项目，在对话里给出草图、风险和验收条件。到此停止，不创建工作项或工作区。
 
 0. **内置前置知识检查（自动，无需用户先手动喊 `wuxi-sdd-wiki`）**：
    - 若 `docs/wiki/INDEX.md` 已存在 → 自动按 `wuxi-sdd-wiki`（`query`）规则只读检索 `INDEX.md`、`lessons.md`（相关避坑条）及 0–3 篇关联主题页；
@@ -76,7 +78,7 @@ metadata:
 - 预估改动文件数及清单：
 - 是否跨服务：
 - 是否涉及数据结构变更：
-- 验收方式（简易流必填）：
+- 验收方式（简易流必填）：AC-001 [可观察的结果]，TEST-001 [如何验证 AC-001]
 
 ## 推荐路径
 
@@ -93,6 +95,6 @@ metadata:
 
 - 不要跳过当前阶段直接写代码，除非用户明确要求。
 - 对不确定信息使用 `[NEEDS CLARIFICATION: ...]` 标记，不要假设。
-- 输出必须落到 `workitems/{YYYYMMDD}-{feature-slug}/sketch.md`，路径相对仓库根，禁止本机绝对路径。
+- 正式创建工作项时，草图必须写入 `workitems/{YYYYMMDD}-{feature-slug}/sketch.md`，路径相对仓库根，禁止本机绝对路径。
 - 判断结论必须有明确理由，可被后续阶段引用。
 - 产物服务于路径判断和后续阶段输入，避免空泛描述。

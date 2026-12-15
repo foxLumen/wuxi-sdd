@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# version: 0.9.3
+# version: 0.10.0
 # author: harry.ran
 # SDD 工作区隔离助手：每个 workitem = 一个 feature 分支 + 一个独立 git worktree。
 # 兼容多 Agent（Antigravity / Orca / Codex / Pi / DeepSeek / Cursor / Claude）工作区与四元组解耦。
@@ -9,6 +9,7 @@
 #   .sdd/scripts/sdd-worktree.sh adopt  <slug> [--name <workspace-name>] [--base <branch>] [--branch <name>] [--no-sync]
 #   .sdd/scripts/sdd-worktree.sh check  [<slug>]          # 当前目录是否为合法隔离工作区（exit 0/1）
 #   .sdd/scripts/sdd-worktree.sh status                    # 全部 worktree / 名称 / 分支 / 脏文件 / 关联 workitem [phase:status]
+#   .sdd/scripts/sdd-worktree.sh base                      # 检查工作区目录并输出实际基线
 #   .sdd/scripts/sdd-worktree.sh sync   [<slug>]          # 同步 .sdd/worktree.conf 声明的未跟踪本地文件
 #   .sdd/scripts/sdd-worktree.sh rebase <slug> [--onto <new-base>]  # 变基到 base_branch 或重挂上游分支
 #   .sdd/scripts/sdd-worktree.sh merge  <slug> [--strategy merge|ff|squash] [--rebase] [--keep-worktree] [--remove-external] [--message <msg>]
@@ -17,7 +18,7 @@
 #
 # 约定（可在 .sdd/worktree.conf 覆盖）：
 #   SDD_WORKTREE_DIR=.worktrees        worktree 根目录（相对主检出根，或 @sibling/... / @home/...；仓库内须在 .gitignore）
-#   SDD_BASE_BRANCH=<branch>           默认基线分支；未设时取主检出当前分支
+#   SDD_BASE_BRANCH=master             显式留空时跟随主检出当前分支
 #   SDD_BRANCH_PREFIX=feat             分支前缀 → feat/<slug>
 #   SDD_PROTECTED_BRANCHES="main master develop"   禁止在其上直接实现的分支（基线分支自动加入）
 #   SDD_WORKTREE_SYNC="local/theme.json"    空格分隔；两端均忽略的普通文件，新建/纳管 worktree 后从主检出同步
@@ -115,7 +116,7 @@ EOF
 
 # ---------- 读配置 ----------
 SDD_WORKTREE_DIR=".worktrees"
-SDD_BASE_BRANCH=""
+SDD_BASE_BRANCH="master"
 SDD_BRANCH_PREFIX="feat"
 SDD_PROTECTED_BRANCHES="main master develop"
 SDD_WORKTREE_SYNC=""
@@ -208,7 +209,7 @@ for entry in $SDD_WORKTREE_SYNC; do
   check_sync_file "$entry"
 done
 if [ -z "$SDD_BASE_BRANCH" ]; then
-  SDD_BASE_BRANCH="$(git -C "$MAIN_ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null || echo main)"
+  SDD_BASE_BRANCH="$(git -C "$MAIN_ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null || echo master)"
 fi
 WT_ROOT="$(expand_wt_path "$SDD_WORKTREE_DIR")"
 
@@ -677,7 +678,7 @@ print_status_row() { # <path> <branch>
   dirty="$(git -C "$path" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
   if [ "$path" = "$MAIN_ROOT" ]; then
     enc="."
-    wname="(main)"
+    wname="(primary)"
     wi_label="(主检出：仅集成/切基线，不直接实现)"
   else
     enc="$(encode_wt_path "$path")"
@@ -916,6 +917,12 @@ cmd_prune() {
 # ---------- main ----------
 cmd="${1:-help}"; shift || true
 case "$cmd" in
+  base)
+    if is_inside_main "$WT_ROOT"; then
+      git -C "$MAIN_ROOT" check-ignore -q -- "${WT_ROOT#"$MAIN_ROOT"/}/sdd-probe" ||
+        die "Worktree directory must be ignored. 请在 .gitignore 中忽略 $SDD_WORKTREE_DIR/"
+    fi
+    printf '%s\n' "$SDD_BASE_BRANCH" ;;
   create) cmd_create "$@" ;;
   adopt)  cmd_adopt "$@" ;;
   check)  cmd_check "$@" ;;
@@ -933,5 +940,5 @@ case "$cmd" in
   remove) cmd_remove "$@" ;;
   prune)  cmd_prune ;;
   help|-h|--help) sed -n '2,30p' "$SELF/sdd-worktree.sh" | sed 's/^# \{0,1\}//' ;;
-  *) die "未知命令 ${cmd}（create|adopt|check|status|sync|rebase|merge|remove|prune）" ;;
+  *) die "未知命令 ${cmd}（base|create|adopt|check|status|sync|rebase|merge|remove|prune）" ;;
 esac

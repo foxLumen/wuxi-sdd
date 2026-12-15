@@ -68,7 +68,7 @@
 
 ### 1. 切开点 = 合回点 = `meta.yaml.base_branch`
 
-`create` 不传 `--base` 时基线取 `SDD_BASE_BRANCH`（集成树根），**不读取**主检出当前停着的分支。要叠在某个未合入的 feature 之后（续作 / 子 Story / 依赖其提交），显式 `create <slug> --base <该分支>` 或 `adopt <slug> --base <该分支>`。
+`create` 和 `adopt` 默认使用 `master`。项目可在 `.sdd/worktree.conf` 中设置 `SDD_BASE_BRANCH`。只有显式设为空字符串时才跟随主检出当前分支，主检出为 detached HEAD 时回退到 `master`。单个工作项可用 `--base <分支>` 覆盖项目设置，例如从尚未合入的功能分支切出子任务。
 
 ### 2. 合回策略（避免 `merged_commit` 死锁与外部宿主句柄损坏）
 
@@ -89,13 +89,13 @@
 
 ### 3. 叠分支级联变基（Stacked Branch）
 
-当 `feat/b` 基于 `feat/a` 切出，而 `feat/a` 经过修改、rebase 或 squash 合入 `main` 后：
+当 `feat/b` 基于 `feat/a` 切出，而 `feat/a` 经过修改、rebase 或 squash 合入 `master` 后：
 
 ```bash
-.sdd/scripts/sdd-worktree.sh rebase <slug-b> --onto main
+.sdd/scripts/sdd-worktree.sh rebase <slug-b> --onto master
 ```
 
-随后把 `feat/b` 的 `meta.yaml.base_branch` 更新为 `main`，并在 `feat/b` 内重跑验证。
+随后把 `feat/b` 的 `meta.yaml.base_branch` 更新为 `master`，并在 `feat/b` 内重跑验证。
 
 ### 4. 大工作区中途拆分（Split）
 
