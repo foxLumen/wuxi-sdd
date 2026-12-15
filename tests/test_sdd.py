@@ -348,9 +348,15 @@ class Project(unittest.TestCase):
         self.assertNotRegex(report, r"EVID-\d{3}")
         self.assertNotIn("| pass |", log + report)
 
-    def test_booking_example(self):
-        for name in ("reservation.md", "reservation.zh-CN.md"):
+    def test_payment_example(self):
+        for lang, suffix in (("en", ""), ("zh-CN", ".zh-CN")):
+            name = f"payment{suffix}.md"
             text = (ROOT/"examples"/name).read_text()
+            home = (ROOT/f"README{suffix}.md").read_text()
+            self.assertIn(f"](examples/{name})", home)
+            self.assertIn(f"](../images/payment.{lang}.svg)", text)
+            self.assertIn("docs/wiki/lessons.md", text)
+            self.assertIn("P-42", text)
             rows = re.findall(r"\| (TEST-\d{3}) \| (AC-\d{3}) \| (\w+) \| (EVID-\d{3}) \|", text)
             self.assertEqual(rows, [
                 ("TEST-002", "AC-001", "integration", "EVID-001"),

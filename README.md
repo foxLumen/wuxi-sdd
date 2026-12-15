@@ -2,18 +2,26 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Wuxi SDD gives your coding agent a separate Git worktree for each change. Before merging, you can trace an acceptance criterion to the test, the result and the review notes. The skills and templates are in Chinese.
+Wuxi SDD is a set of **spec-driven development skills for coding agents**, built for developers and teams maintaining a Git project over time.
 
-## Can two scans create two check-ins?
+Your agent looks up business rules and design decisions before breaking a feature into tasks. Before merging, you can check each acceptance criterion against code review notes and test results. The project wiki keeps debugging lessons for the next change.
 
-Two staff members scan the same booking code at once. One sees “Checked in” and the other sees “Already used.” Both answers look right, even if the database recorded two visits.
+## Two taps on Pay. How many charges?
 
-In the [booking example](examples/reservation.md), `AC-001` requires exactly one new row. The same concurrency test, `TEST-002`, runs twice.
+In this regression test, the provider charges the customer, but the response never reaches the merchant. The page times out and the customer taps Pay again. The order status looks right. The simulated provider shows two successful charges.
 
-- The first run (`EVID-001`) fails. The database contains two new rows.
-- After the fix, the rerun (`EVID-003`) passes with one new row. The report cites this result and the log keeps the original failure.
+After the fix, the second tap checks the original payment. The test log keeps the failed run and the passing rerun. After the merge, the agent records two things for future work.
+
+- **Business rule, in the project wiki.** This type of order is paid in full and allows at most one successful charge.
+- **Debugging lesson, in `docs/wiki/lessons.md`.** When simulating a timeout, count successful charges at the provider. Checking the order status alone misses duplicates.
+
+Later, you add a Pay button to the order history page. A different agent can look up those notes and suggest a test across both pages. If the first tap was at checkout and the second was in order history, can both pages find the same payment?
+
+[Sequence diagram after the fix](images/payment.en.svg) · [From the failed run to the next acceptance test](examples/payment.md)
 
 ## Install in your project
+
+The skills and templates are in Chinese.
 
 > Install Wuxi SDD from <https://github.com/foxLumen/wuxi-sdd> in this project. Run `sdd.sh init --dry-run` first. If no local edits would be overwritten, run `sdd.sh init`. Leave the changes uncommitted.
 
@@ -26,8 +34,15 @@ bash ../wuxi-sdd/sdd.sh init
 
 `init` installs 15 skills and the `.sdd/` project files. A warning about missing files on the base branch (default `master`) still lets you try the skills here. A new worktree only gets committed files. See the [installation guide](guide.md).
 
-Reopen the project in an agent that reads `.agents/skills/` and try this prompt.
+## Try it on an existing project
 
-> Use wuxi-sdd-sketch to list risks and acceptance criteria for two staff members scanning the same booking code at once. Leave files and branches untouched.
+Reopen the project in an agent that reads `.agents/skills/`. Start with a read-only question.
+
+> Use wuxi-sdd-sketch to find out how this project handles payment timeouts. Check the project wiki and past lessons if available, then compare them with the code. Cite your sources, flag open questions and suggest missing tests. Leave files and branches untouched.
+
+- For a cross-module feature, start with `wuxi-sdd-specify` to define scope and acceptance criteria. Separate Git worktrees let you develop changes in parallel.
+- For a bug, use `wuxi-sdd-loop` to reproduce it, fix the code and rerun the tests.
+- For a release, `wuxi-sdd-release-review` checks the rollback plan and records smoke tests and observations after deployment.
+- When joining an existing project, use [wuxi-sdd-wiki](skills/wuxi-sdd-wiki/SKILL.md) on its own to document domain terms, API contracts and past decisions. See [how the project wiki works](guide.md#how-the-project-wiki-works).
 
 [Skill index](skills/INDEX.md) · [Setup and tool comparison](guide.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Spec Kit attribution](THIRD_PARTY_NOTICES.md)
