@@ -2,22 +2,27 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Wuxi SDD is a set of **spec-driven development skills for coding agents**, built for developers and teams maintaining a Git project over time.
+Wuxi SDD is a set of **spec-driven development skills for coding agents**. Teams maintaining a Git project can use it to take a feature from requirements to release. They can also use it independently to map an existing codebase so new teammates can find business rules, design decisions and lessons from past incidents.
 
-Your agent looks up business rules and design decisions before breaking a feature into tasks. Before merging, you can check each acceptance criterion against code review notes and test results. The project wiki keeps debugging lessons for the next change.
+- **Develop and release a change.** Analyze requirements, design a solution, break it into tasks, implement it and review the code. Check test results against acceptance criteria, review the rollback plan and record smoke tests and observations after deployment.
+- **Map an existing project.** Ask the agent to document domain terms, business rules, module boundaries and design decisions, even without a new feature to build. The project wiki cites sources and flags discrepancies between docs and code for the team to resolve.
+- **Reuse what the team learned.** Record the causes of rework, debugging steps and rollbacks in `docs/wiki/lessons.md`. A different developer or agent can look up those lessons before planning the next change to that module.
 
-## Two taps on Pay. How many charges?
+[Install in your project](#install-in-your-project) · [How the project wiki works](guide.md#how-the-project-wiki-works) · [All 15 skills](skills/INDEX.md)
 
-In this regression test, the provider charges the customer, but the response never reaches the merchant. The page times out and the customer taps Pay again. The order status looks right. The simulated provider shows two successful charges.
+## Could a new Pay button bring back a duplicate charge bug?
 
-After the fix, the second tap checks the original payment. The test log keeps the failed run and the passing rerun. After the merge, the agent records two things for future work.
+A customer taps Pay, waits for the page to time out and taps again. In this simulation, the order says “Paid” but the provider recorded two charges. The first charge succeeded and the response never reached the merchant.
 
-- **Business rule, in the project wiki.** This type of order is paid in full and allows at most one successful charge.
-- **Debugging lesson, in `docs/wiki/lessons.md`.** When simulating a timeout, count successful charges at the provider. Checking the order status alone misses duplicates.
+After the fix, the second tap only checks the original payment, `P-42`.
 
-Later, you add a Pay button to the order history page. A different agent can look up those notes and suggest a test across both pages. If the first tap was at checkout and the second was in order history, can both pages find the same payment?
+![Payment sequence after a timeout. Checkout sends two requests. The merchant asks for a charge on the first tap and checks the original payment on the second.](images/payment.en.svg)
 
-[Sequence diagram after the fix](images/payment.en.svg) · [From the failed run to the next acceptance test](examples/payment.md)
+The test log keeps the failed run and the passing rerun. After the merge, the team records a **business rule** on the payments wiki page. An order paid in full allows at most one successful charge. A separate **testing lesson** explains why the test must count charges by order at the provider. Checking the order status alone misses duplicates.
+
+Later, a teammate adds a Pay button to the order history page. Those notes suggest a test that spans both pages. If the first tap was at checkout and the second was in order history, can both pages find the same payment?
+
+[See the acceptance criterion, failed run and rerun](examples/payment.md)
 
 ## Install in your project
 
