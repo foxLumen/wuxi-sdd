@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# version: 0.10.0
+# version: 0.10.1
 # author: harry.ran
 # 把 SDD 插件的 .sdd 协议/模板/基线/脚本同步到消费仓库。幂等，可重复执行。
 # 用 --with-skills 同步项目技能。

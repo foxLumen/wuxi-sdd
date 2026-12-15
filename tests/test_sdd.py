@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: 0.10.0
+# version: 0.10.1
 # author: harry.ran
 """Integration tests use throwaway repositories with no remote or user configuration."""
 import json
@@ -354,6 +354,8 @@ class Project(unittest.TestCase):
             text = (ROOT/"examples"/name).read_text()
             home = (ROOT/f"README{suffix}.md").read_text()
             self.assertIn(f"](examples/{name})", home)
+            self.assertIn(f"](images/payment.{lang}.gif)", home)
+            self.assertTrue((ROOT / f"images/payment.{lang}.gif").is_file())
             self.assertIn(f"](../images/payment.{lang}.svg)", text)
             self.assertIn("docs/wiki/lessons.md", text)
             self.assertIn("P-42", text)

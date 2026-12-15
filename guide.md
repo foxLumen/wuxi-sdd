@@ -6,7 +6,11 @@ Start in a Git project with at least one commit. You need Bash 3.2 or later and 
 
 ## Install and check
 
-Run these commands from the target project root. Skip the first line if you already have a trusted copy in a sibling directory called `wuxi-sdd`.
+Open the target project in your coding agent and ask it to install the plugin.
+
+> Install Wuxi SDD from <https://github.com/foxLumen/wuxi-sdd> in this project. Run `sdd.sh init --dry-run` first. If no local edits would be overwritten, run `sdd.sh init`. Leave the changes uncommitted.
+
+Or run these commands from the project root. If you already have a trusted copy in a sibling directory called `wuxi-sdd`, run only the second line.
 
 ```sh
 git clone --depth 1 https://github.com/foxLumen/wuxi-sdd.git ../wuxi-sdd &&
@@ -31,15 +35,19 @@ A new worktree starts from the base commit. Uncommitted installation files stay 
 
 ## How the project wiki works
 
-`sdd.sh init` installs skills and templates. Your coding agent follows [wuxi-sdd-wiki](skills/wuxi-sdd-wiki/SKILL.md) to maintain the documents. Another developer or a new session can read them from the same repository.
+`sdd.sh init` installs skills and templates. Your coding agent follows [wuxi-sdd-wiki](skills/wuxi-sdd-wiki/SKILL.md) to maintain the project documentation. Keep these records alongside the code in Git so teammates can find the same rules and their sources.
 
-**Joining an existing project.** Ask your agent to index the current documentation in place. The skill names and modes below are for use in conversation.
+**The first feature.** If there is no wiki yet, `wuxi-sdd-specify` creates `docs/wiki/INDEX.md` and `docs/wiki/lessons.md` when drafting the first spec. Use `ingest` to keep the source and version of a reusable provider contract and add confirmed rules to the relevant domain page. Keep references specific to one change with its work item.
 
-> Use wuxi-sdd-wiki in init mode to index the existing docs. Check the code and contracts for order states, the boundaries of the payment module and the reasons behind those decisions. Cite sources and flag anything you can’t verify.
+**After a merge or release.** In `sync` mode the agent checks the code and tests, then updates only the affected business rules, API contracts and design decisions. It records the causes of rework or rollbacks in `lessons.md` with links to the work items. It can also document earlier commits made outside SDD.
 
-**Starting a change.** Before writing a spec, planning or investigating a bug, the agent reads `docs/wiki/INDEX.md` and `docs/wiki/lessons.md`, then opens the relevant topics. The standard workflow creates a minimal index if none exists. Use `query` for a read-only lookup. The agent flags discrepancies between docs and code.
+**The next change.** Before drafting a spec, planning or investigating a bug, the agent checks the index and past lessons, then reads the relevant topics. For example, before adding a Pay button to order history, try a read-only query.
 
-**After a merge or release.** In `sync` mode the agent checks what changed and updates only the affected pages. You can also ask it to document an earlier commit. Here’s where to look in the [duplicate payment example](examples/payment.md).
+> Use wuxi-sdd-wiki in query mode. Why do we check the original payment after a timeout? What did the previous test miss? Cite the sources and suggest acceptance criteria for retrying from order history. Leave files untouched.
+
+**Using the wiki on its own.** Even without a new feature, you can ask the agent to run `wuxi-sdd-wiki` in `init` mode to index existing docs in place. It checks domain terms, module boundaries and design decisions against the code and flags discrepancies for the team to resolve.
+
+Here’s where to look in the [duplicate charge example](examples/payment.md).
 
 | Question | Where to look |
 | --- | --- |
@@ -73,7 +81,7 @@ To uninstall, use your preview or Git history to identify installed copies. Rest
 
 ## When to use Wuxi SDD
 
-Separate worktrees pay off when a feature spans modules, agents work in parallel or you need to revisit a test result later. For a one-line copy edit, reviewing the diff is usually quicker.
+From the first feature onward, your team can trace why a rule exists and which tests cover it. Use the wiki skill on its own to organize project knowledge. When developing features in parallel, give each one a separate worktree.
 
 | If you need to… | Start with |
 | --- | --- |
