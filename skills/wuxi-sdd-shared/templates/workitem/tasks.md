@@ -13,10 +13,10 @@
 
 ## Phase 0: Workspace（串行，阻塞一切代码改动）
 
-**目的**: 工作区隔离就位（协议 `.sdd/protocol/WORKSPACE_ISOLATION.md`）。
+在目标工作区根运行以下命令。默认使用项目入口。全局安装先设置 `export SDD_RESOLVE="$HOME/.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh"`，独立安装用 `export SDD_RESOLVE=.sdd/scripts/sdd-resolve.sh`。其他安装按共享技能说明选择同级入口。
 
-- [ ] T-000 `.sdd/scripts/sdd-worktree.sh create {feature-slug}` → 独立 worktree `.worktrees/{feature-slug}` + 分支 `feat/{feature-slug}`；`meta.yaml` 写入 `base_branch` / `feature_branch` / `worktree`
-- [ ] T-001 在 worktree 内 `.sdd/scripts/sdd-worktree.sh check {feature-slug}` 退出码 0；未跟踪本地文件（`SDD_WORKTREE_SYNC`）已同步
+- [ ] T-000 CLI 建区用 `"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree create {feature-slug}`，Antigravity 托管时先在宿主建区，再在其中执行 `"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree adopt {feature-slug}` → 独立 worktree `.worktrees/{feature-slug}` + 分支 `feat/{feature-slug}`；`meta.yaml` 写入 `base_branch` / `feature_branch` / `worktree`
+- [ ] T-001 在 worktree 内 `"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree check {feature-slug}` 退出码 0；未跟踪本地文件（`SDD_WORKTREE_SYNC`）已同步
 
 **Checkpoint ✓**: 后续所有任务在该 worktree 内执行；主检出目录不再被本 feature 触碰。
 
@@ -105,11 +105,11 @@
 
 ## Phase 6: Merge & Cleanup（串行，verify 通过后）
 
-- [ ] T-990 合前确认（如有基线更新先 `.sdd/scripts/sdd-worktree.sh rebase {feature-slug}` 并重跑回归）；确认 `verify.md` 与 `meta.yaml` 已提交
-- [ ] T-991 本地合回：`.sdd/scripts/sdd-worktree.sh merge {feature-slug} [--strategy merge|ff|squash]`（或远程 PR 合入后执行 `remove {feature-slug} --delete-branch --merged`）
+- [ ] T-990 合前确认（如有基线更新先 `"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree rebase {feature-slug}` 并重跑回归）；确认 `verify.md` 与 `meta.yaml` 已提交
+- [ ] T-991 本地合回：`"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree merge {feature-slug} [--strategy merge|ff|squash]`。远程 PR 合入后先同步基线，按工作区协议核对原分支头后再清理，存在新增提交时保留工作区
 - [ ] T-992 执行统一知识收口 `wuxi-sdd-wiki`（`sync`）：核对文档一致性、将长期有效新真相归并到 `docs/wiki/`（按需将可跨需求复用的 `inputs/` 归档到 `docs/raw/`），并将本次三振/Review P0/典型返工记入 `docs/wiki/lessons.md`（若均无增量则记录「已核对，无增量」）
 
-**Checkpoint ✓**：核实基线已包含代码与 SDD 产物，记录合入提交和 `sdd-worktree.sh status` 结果。工作区已清理，或已记录保留路径、原因和后续安排（外部宿主、忽略文件、`--keep-worktree` 或用户要求）均可验收。状态不明时保留待核对，不得强删。
+**Checkpoint ✓**：核实基线已包含代码与 SDD 产物，记录合入提交和 `"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree status` 结果。工作区已清理，或已记录保留路径、原因和后续安排（外部宿主、忽略文件、`--keep-worktree` 或用户要求）均可验收。状态不明时保留待核对，不得强删。
 
 ---
 

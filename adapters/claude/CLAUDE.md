@@ -1,7 +1,9 @@
 # Claude 平台适配指南（SDD）
 
 本文件描述在 **Claude Code（推荐，完整本地工具）** 与 **Claude Projects / API（无本地工具降级模式）** 中运行 SDD 流程的操作规则。
-**平台中立的协议约束见 `.sdd/protocol/SDD_PROTOCOL.md`、`.sdd/protocol/WORKSPACE_ISOLATION.md` 与 `.sdd/protocol/AGENT_ROUTING.md`。**
+**平台中立的协议约束见共享技能 `wuxi-sdd-shared/protocol/{SDD_PROTOCOL,WORKSPACE_ISOLATION,AGENT_ROUTING}.md`（若项目 `.sdd/` 存在覆写或 `--standalone` 副本则优先）。**
+
+> 在目标工作区根目录使用 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局安装改用 `export SDD_RESOLVE="$HOME/.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh"`，独立安装用 `export SDD_RESOLVE=.sdd/scripts/sdd-resolve.sh`。其他安装使用当前加载的共享技能入口。用 `"$SDD_RESOLVE" path <资源名>` 定位协议和模板，按文件优先使用项目覆写。
 
 ## 激活方式
 
@@ -36,8 +38,8 @@
 
 Claude Code 具备完整的文件读写、Bash 执行和 `Agent` 子智能体能力，遵循全部 SDD 协议与工作区隔离门禁：
 
-- **项目入口**：在消费仓库根目录 `CLAUDE.md` 中通过 `@AGENTS.md` 导入统一规范，或显式引用 `.sdd/protocol/SDD_PROTOCOL.md`、`.sdd/protocol/WORKSPACE_ISOLATION.md`、`.sdd/protocol/AGENT_ROUTING.md`。
-- **工作区隔离**：直接使用 Bash 执行 `.sdd/scripts/sdd-worktree.sh create / adopt / check / status / merge / remove`，或配合 Claude Code / Antigravity / Orca 等宿主的 worktree 隔离能力（外部托管目录统一用 `adopt <slug>` 登记厂商中立路径），保证不直接在主检出和基线分支上修改业务代码。
+- **项目入口**：在消费仓库根目录 `CLAUDE.md` 中通过 `@AGENTS.md` 导入统一规范，或显式引用 `wuxi-sdd-shared/protocol/{SDD_PROTOCOL,WORKSPACE_ISOLATION,AGENT_ROUTING}.md`（项目 `.sdd/` 覆写优先）。
+- **工作区隔离**：直接使用 Bash 执行 `"$SDD_RESOLVE" worktree create / adopt / check / status / merge / remove`，或配合 Claude Code / Antigravity / Orca 等宿主的 worktree 隔离能力（外部托管目录统一用 `adopt <slug>` 登记厂商中立路径），保证不直接在主检出和基线分支上修改业务代码。
 - **Agent 与模型路由（`.sdd/agent-routing.yaml`）**：
   - `agent` 对应 Claude Code 的内置或自定义子智能体（例如只读探索填 `agent: Explore`，自定义 `.claude/agents/<name>.md` 填对应名称，浏览器点验接 Playwright MCP，写 `agent: main` 留在主对话）；
   - `model` 在派发 `Agent` 子对话时传入（如 `opus` / `sonnet` / `haiku`）；留在主对话时仅作推荐提醒；
@@ -52,7 +54,7 @@ Claude Code 具备完整的文件读写、Bash 执行和 `Agent` 子智能体能
 
 ### 上下文加载优先级
 
-1. `.sdd/protocol/SDD_PROTOCOL.md` + `.sdd/protocol/WORKSPACE_ISOLATION.md`（必须）
+1. `wuxi-sdd-shared/protocol/SDD_PROTOCOL.md` + `wuxi-sdd-shared/protocol/WORKSPACE_ISOLATION.md`（必须）
 2. 当前阶段 `skills/wuxi-sdd-<stage>/SKILL.md`（必须）
 3. `workitems/{YYYYMMDD}-{feature-slug}/meta.yaml`（必须）
 4. 当前阶段直接依赖的产物（如 `spec.md`、`inputs/SOURCES.md`、`docs/wiki/INDEX.md`、`docs/raw/INDEX.md`）
@@ -62,11 +64,11 @@ Claude Code 具备完整的文件读写、Bash 执行和 `Agent` 子智能体能
 
 | SDD 动作 | 降级策略 |
 |---|---|
-| 工作区隔离 | 由用户本地执行 `.sdd/scripts/sdd-worktree.sh create / check`，把输出粘贴给 Claude；未见 `OK` 记为 `[PENDING: worktree check]` |
+| 工作区隔离 | 由用户本地执行 `"$SDD_RESOLVE" worktree create / check`，把输出粘贴给 Claude；未见 `OK` 记为 `[PENDING: worktree check]` |
 | 写入本地文件 | 输出完整文件内容并注明相对路径，由用户保存到目标 worktree |
 | 执行验证命令 | 输出待执行命令，证据标记 `exit_code: "[PENDING: 请用户执行后填入]"`；**含 `[PENDING]` 不得判定 `pass`** |
 | 截图 / 录屏证据 | 记为 `[MANUAL-EVID]`，由用户补齐路径后再更新结论 |
 
 ## 平台冲突处理
 
-若本文件与 `.sdd/protocol/SDD_PROTOCOL.md` 存在冲突，**以更严格的验证闸门为准**。
+若本文件与 `wuxi-sdd-shared/protocol/SDD_PROTOCOL.md` 存在冲突，**以更严格的验证闸门为准**。

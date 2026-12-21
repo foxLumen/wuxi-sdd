@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# version: 0.10.1
+# version: 0.11.1
 # author: harry.ran
 """Integration tests use throwaway repositories with no remote or user configuration."""
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -26,7 +27,8 @@ class Project(unittest.TestCase):
                         GIT_CONFIG_GLOBAL=os.devnull, LC_ALL="C", GIT_TERMINAL_PROMPT="0")
         self.call("git", "init", "-q", "-b", "master")
         self.conf = self.repo / ".sdd/worktree.conf"
-        self.tool = self.repo / ".sdd/scripts/sdd-worktree.sh"
+        self.shared = self.repo / ".agents/skills/wuxi-sdd-shared"
+        self.tool = self.shared / "scripts/sdd-worktree.sh"
 
     def call(self, *args, ok=True, cwd=None, code=None):
         proc = subprocess.run(args, cwd=cwd or self.repo, env=self.env, timeout=30,
@@ -59,11 +61,13 @@ class Project(unittest.TestCase):
         self.assertFalse((self.repo/".sdd").exists())
         self.assertFalse((self.repo/".gitignore").exists())
         summary = self.call("bash", CLI, "init")
-        self.assertIn("15 project skills", summary)
+        self.assertIn("16 project skills", summary)
         self.assertRegex(summary, r"master lacks \d+ files")
         self.assertIn("Installed here", summary)
         self.assertIn("纳入 master。", summary)
         self.assertLess(len(summary.splitlines()), 10)
+        self.assertEqual(sorted(p.name for p in (self.repo/".sdd").iterdir()),
+                         ["agent-routing.yaml", "worktree.conf"])
         self.assertEqual(self.call("git", "diff", "--cached", "--name-only"), "")
         self.assertIn("master lacks", self.call("bash", CLI, "doctor", code=2))
         self.baseline()
@@ -76,7 +80,7 @@ class Project(unittest.TestCase):
 
     def test_doctor_counts_only_missing_files(self):
         self.baseline()
-        path = ".sdd/LICENSE"
+        path = ".agents/skills/wuxi-sdd-shared/LICENSE"
         self.call("git", "rm", "--cached", path)
         self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                   "commit", "-qm", "Omit one installed file")
@@ -102,12 +106,14 @@ class Project(unittest.TestCase):
     def test_install_and_backup(self):
         preview = self.install("--dry-run")
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
-            self.assertIn(".sdd/"+name, preview)
+            self.assertIn(".agents/skills/wuxi-sdd-shared/"+name, preview)
         self.assertFalse(self.conf.parent.exists())
         self.assertIn("无匹配", self.install())
         self.assert_notices()
+        self.assertEqual(sorted(p.name for p in (self.repo/".sdd").iterdir()),
+                         ["agent-routing.yaml", "worktree.conf"])
         names = json.loads((ROOT/"plugin.json").read_text())["skills"]
-        self.assertEqual(len(names), 15)
+        self.assertEqual(len(names), 16)
         for name in names:
             self.assertEqual((ROOT/"skills"/name/"SKILL.md").read_bytes(),
                              (self.repo/".agents/skills"/name/"SKILL.md").read_bytes())
@@ -121,37 +127,125 @@ class Project(unittest.TestCase):
         self.assertEqual(self.conf.read_text(), routing.read_text())
         self.assertEqual(routing.read_text(), "# mine\n")
         self.assertEqual((self.repo/".gitignore").read_text().count(".worktrees/"), 1)
-        saved = list((self.repo/".git").glob("wuxi-sdd-backup.*/.sdd/scripts/sdd-worktree.sh"))
+        saved = list((self.repo/".git").glob("wuxi-sdd-backup.*/.agents/skills/wuxi-sdd-shared/scripts/sdd-worktree.sh"))
         self.assertEqual(saved[0].read_text(), "local changes")
-        self.assertEqual(self.tool.read_bytes(), (ROOT/"scripts/sdd-worktree.sh").read_bytes())
+        self.assertEqual(self.tool.read_bytes(),
+                         (ROOT/"skills/wuxi-sdd-shared/scripts/sdd-worktree.sh").read_bytes())
 
-    def assert_notices(self):
+    def assert_notices(self, base=None):
+        target = base or self.shared
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
-            self.assertEqual((self.repo/".sdd"/name).read_bytes(), (ROOT/name).read_bytes())
+            self.assertEqual((target/name).read_bytes(), (ROOT/name).read_bytes())
         self.assertIn("Copyright GitHub, Inc.", (ROOT/"THIRD_PARTY_NOTICES.md").read_text())
         self.assertIn("Copyright (c) 2026 harry.ran", (ROOT/"LICENSE").read_text())
 
     def test_protocol_only_notices_and_update(self):
         self.call("bash", INSTALL, self.repo)
         self.assertFalse((self.repo/".agents").exists())
+        self.assertEqual(sorted(p.name for p in (self.repo/".sdd").iterdir()),
+                         ["agent-routing.yaml", "worktree.conf"])
+        self.call("bash", INSTALL, self.repo, "--standalone")
         self.assertTrue((self.repo/".sdd/templates/workitem/spec.md").is_file())
-        self.assert_notices()
+        self.assertFalse((self.repo/".sdd/sdd-plugin.json").exists())
+        self.assertFalse((self.repo/".sdd/rules-AGENTS.md").exists())
+        self.assert_notices(self.repo/".sdd")
         names = ("LICENSE", "THIRD_PARTY_NOTICES.md")
         for name in names:
             (self.repo/".sdd"/name).write_text("previous "+name)
-        self.call("bash", INSTALL, self.repo)
-        self.assert_notices()
-        self.call("bash", INSTALL, self.repo)
+        self.call("bash", INSTALL, self.repo, "--standalone")
+        self.assert_notices(self.repo/".sdd")
+        self.call("bash", INSTALL, self.repo, "--standalone")
         backups = list((self.repo/".git").glob("wuxi-sdd-backup.*"))
         self.assertEqual(len(backups), 1)
         for name in names:
             self.assertEqual((backups[0]/".sdd"/name).read_text(), "previous "+name)
 
+    def test_prune_preserves_standalone_customizations_and_unknown_files(self):
+        self.call("bash", INSTALL, self.repo, "--standalone")
+        root = self.repo/".sdd"
+        for extra in ("sdd-plugin.json", "rules-AGENTS.md", "skills-INDEX.md",
+                      "adapters-cursor-AGENTS.md", "adapters-claude-CLAUDE.md", "adapters-antigravity-GEMINI.md",
+                      "constitution.md", "custom-note.md", "templates/workitem/tasks.md"):
+            (root/extra).write_text("team " + extra)
+        self.conf.write_text('SDD_BASE_BRANCH="main"\n')
+        def snapshot():
+            return {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
+        before = snapshot()
+        for args in ((), ("--prune-legacy", "--dry-run"), ("--prune-legacy",)):
+            output = self.install(*args)
+            self.assertIn("WARN", output)
+            self.assertNotIn("清理旧版副本", output)
+            self.assertEqual(snapshot(), before)
+        self.assertFalse(list((self.repo/".git").glob("wuxi-sdd-backup.*")))
+
+    def test_template_commands_in_project_global_and_standalone_worktrees(self):
+        self.baseline()
+        rel = Path("scripts/sdd-resolve.sh")
+        shared = Path(".agents/skills/wuxi-sdd-shared")
+        tool = self.shared/rel
+        self.assertTrue(os.access(tool, os.X_OK))
+        self.call(tool, "worktree", "create", "task")
+        wt = self.repo/".worktrees/task"
+        prompts = ["wuxi-sdd-implement/SKILL.md", "wuxi-sdd-shared/templates/workitem/tasks.md",
+                   "wuxi-sdd-shared/templates/workitem/subagent-prompt.md"]
+        commands = []
+        for path in prompts:
+            body = (wt/".agents/skills"/path).read_text()
+            match = re.search(r'`("[^"`]*sdd-resolve.sh[^"`]*" worktree check[^`]*)`', body)
+            self.assertIsNotNone(match, path)
+            commands.append(match[1].replace("{feature-slug}", "task"))
+        def check_commands():
+            for command in commands:
+                self.assertIn("OK", self.call("bash", "-c", command, cwd=wt))
+                self.assertIn("FAIL", self.call("bash", "-c", command, ok=False))
+        check_commands()
+        # Use a clean child shell with no project skills or implicit PATH additions.
+        global_dir = self.base/shared
+        shutil.copytree(self.shared, global_dir)
+        shutil.rmtree(wt/shared)
+        self.env["SDD_RESOLVE"] = str(global_dir/rel)
+        check_commands()
+        self.call("bash", INSTALL, wt, "--standalone")
+        self.env["SDD_RESOLVE"] = ".sdd/scripts/sdd-resolve.sh"
+        # The main checkout has no standalone installation, so only check this worktree.
+        for command in commands:
+            self.assertIn("OK", self.call("bash", "-c", command, cwd=wt))
+        (wt/".sdd/scripts/sdd-worktree.sh").write_text("#!/bin/sh\ntouch ran\n")
+        self.assertIn("SDD_TRUST_PROJECT_SCRIPT", self.call("bash", "-c", commands[-1], cwd=wt, ok=False))
+        self.assertFalse((wt/"ran").exists())
+
+    def test_resolver_uses_current_worktree_and_blocks_stale_scripts(self):
+        self.baseline()
+        tool = self.shared/"scripts/sdd-resolve.sh"
+        self.call(tool, "worktree", "create", "probe")
+        wt = self.repo/".worktrees/probe"
+        rel = "templates/workitem/tasks.md"
+        override = wt/".sdd"/rel
+        override.parent.mkdir(parents=True)
+        override.write_text("project convention")
+        self.assertEqual(self.call(tool, "path", rel).strip(), str(self.shared/rel))
+        self.assertEqual(self.call(tool, "path", rel, cwd=override.parent).strip(), str(override))
+        for bad in ("../outside", "templates/../worktree.conf", "templates//bad", "/etc/passwd"):
+            self.call(tool, "path", bad, cwd=wt, ok=False)
+        override.unlink()
+        override.symlink_to(self.base/"outside")
+        self.call(tool, "path", rel, cwd=wt, ok=False)
+        script = wt/".sdd/scripts/sdd-worktree.sh"
+        script.parent.mkdir()
+        script.write_text("#!/bin/sh\n# version: 0.10.1\ntouch ran\n")
+        script.chmod(0o755)
+        self.assertIn("0.10.1", self.call(tool, "worktree", "status", cwd=wt, ok=False))
+        self.assertFalse((wt/"ran").exists())
+        script.write_text("#!/bin/sh\necho custom-\"$1\"\n")
+        self.assertIn("SDD_TRUST_PROJECT_SCRIPT", self.call(tool, "worktree", "status", cwd=wt, ok=False))
+        self.env["SDD_TRUST_PROJECT_SCRIPT"] = "1"
+        self.assertEqual(self.call(tool, "worktree", "status", cwd=wt).strip(), "custom-status")
+
     def test_upgrade_from_install_without_notices(self):
         self.install()
         self.env["LC_ALL"] = "C.UTF-8"
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
-            (self.repo/".sdd"/name).unlink()
+            (self.shared/name).unlink()
         skill = self.repo/".agents/skills/wuxi-sdd-loop/SKILL.md"
         old = skill.read_text().replace("license: MIT\n", "")
         skill.write_text(old)
@@ -163,14 +257,14 @@ class Project(unittest.TestCase):
         self.call(self.tool, "status")
 
     def test_notice_symlink_blocks_all_writes(self):
-        (self.repo/".sdd").mkdir()
+        self.shared.mkdir(parents=True)
         sentinel = self.base/"sentinel"
         sentinel.write_text("mine")
-        (self.repo/".sdd/THIRD_PARTY_NOTICES.md").symlink_to(sentinel)
+        (self.shared/"THIRD_PARTY_NOTICES.md").symlink_to(sentinel)
         self.assertIn("软链接", self.install(ok=False))
         self.assertEqual(sentinel.read_text(), "mine")
-        self.assertFalse((self.repo/".sdd/LICENSE").exists())
-        self.assertFalse((self.repo/".agents").exists())
+        self.assertFalse((self.shared/"LICENSE").exists())
+        self.assertFalse((self.repo/".sdd").exists())
 
     def test_scan_error(self):
         stub = self.base / "rg"
@@ -198,13 +292,13 @@ class Project(unittest.TestCase):
     def test_default_base_branch(self):
         self.baseline()
         self.assertIn('SDD_BASE_BRANCH="master"', self.conf.read_text().splitlines())
-        meta = self.repo/".sdd/templates/workitem/meta.yaml"
+        meta = self.shared/"templates/workitem/meta.yaml"
         self.assertIn('base_branch: "master"', meta.read_text())
         self.assertNotIn("未找到本地 master", self.install("--dry-run"))
         self.call("git", "switch", "-q", "-c", "topic")
         self.assertIn('base_branch: "master"', self.call(self.tool, "create", "default"))
         wt = self.repo/".worktrees/default"
-        self.assertTrue((wt/".sdd/scripts/sdd-worktree.sh").is_file())
+        self.assertTrue((wt/".agents/skills/wuxi-sdd-shared/scripts/sdd-worktree.sh").is_file())
         self.assertTrue((wt/".agents/skills/wuxi-sdd-sketch/SKILL.md").is_file())
         self.conf.write_text("# no base configured\n")
         self.assertIn('base_branch: "master"', self.call(self.tool, "create", "unset"))
@@ -317,8 +411,8 @@ class Project(unittest.TestCase):
         self.assertIn("feat/host", self.call("git", "worktree", "list"))
 
     def test_routing_override_examples(self):
-        protocol = (ROOT/"protocol/AGENT_ROUTING.md").read_text()
-        example = (ROOT/"templates/agent-routing.yaml.example").read_text()
+        protocol = (ROOT/"skills/wuxi-sdd-shared/protocol/AGENT_ROUTING.md").read_text()
+        example = (ROOT/"skills/wuxi-sdd-shared/templates/agent-routing.yaml.example").read_text()
         self.assertIn("wuxi-sdd-<name>:", protocol)
         names = json.loads((ROOT/"plugin.json").read_text())["skills"]
         keys = re.findall(r"^# ((?:wuxi-)?sdd-[a-z-]+):", example, re.M)
@@ -327,7 +421,7 @@ class Project(unittest.TestCase):
             self.assertIn(key, names)
 
     def test_acceptance_ids(self):
-        templates = ROOT/"templates/workitem"
+        templates = ROOT/"skills/wuxi-sdd-shared/templates/workitem"
         ids = re.findall(r"\bAC-\d{3}\b", (templates/"spec.md").read_text())
         self.assertTrue(ids)
         self.assertEqual(len(ids), len(set(ids)))
@@ -389,3 +483,62 @@ class Project(unittest.TestCase):
         self.call(self.tool, "merge", "flow", "--strategy", "ff", "--keep-worktree")
         self.call(self.tool, "remove", "flow", "--delete-branch")
         self.assertFalse((self.repo/".worktrees/flow").exists())
+        self.assertFalse((self.repo/".worktrees").exists())
+
+    def test_antigravity_host_blocks_create_by_default(self):
+        self.baseline()
+        self.env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-fixture"
+        try:
+            out = self.call(self.tool, "create", "blocked", ok=False)
+            self.assertIn("Antigravity", out)
+            self.assertIn("adopt blocked", out)
+            self.assertFalse((self.repo/".worktrees/blocked").exists())
+            self.assertFalse((self.repo/".worktrees").exists())
+            self.assertNotIn("feat/blocked", self.call("git", "branch", "--list"))
+            self.call(self.tool, "create", "allowed-flag", "--allow-in-antigravity")
+            self.assertTrue((self.repo/".worktrees/allowed-flag/.git").is_file())
+            self.env["SDD_ALLOW_CREATE_IN_ANTIGRAVITY"] = "1"
+            self.call(self.tool, "create", "allowed-env")
+            self.assertTrue((self.repo/".worktrees/allowed-env/.git").is_file())
+        finally:
+            self.env.pop("ANTIGRAVITY_CONVERSATION_ID", None)
+            self.env.pop("SDD_ALLOW_CREATE_IN_ANTIGRAVITY", None)
+
+    def test_status_marks_merged_worktree_and_prefers_main_meta(self):
+        self.baseline()
+        self.call(self.tool, "create", "fresh")
+        self.assertNotIn("已合入", self.call(self.tool, "status"))
+        self.call(self.tool, "create", "done", "--dir", "@sibling/owned")
+        wt = self.base/"owned/done"
+        wi = wt/"workitems/20260417-done"
+        wi.mkdir(parents=True)
+        (wi/"meta.yaml").write_text(
+            'feature_branch: "feat/done"\nworktree_name: "done"\n'
+            'worktree: "@sibling/owned/done"\nphase: verify\nstatus: completed\n'
+        )
+        self.call("git", "add", ".", cwd=wt)
+        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                  "commit", "-qm", "Feature done", cwd=wt)
+        self.call(self.tool, "merge", "done", "--strategy", "merge")
+        main_meta = self.repo/"workitems/20260417-done/meta.yaml"
+        main_meta.write_text(
+            'feature_branch: "feat/done"\nworktree_name: "done"\n'
+            'worktree: "@sibling/owned/done"\nphase: closeout\nstatus: completed\n'
+            'merged_into: master\n'
+        )
+        status = self.call(self.tool, "status")
+        done_line = [ln for ln in status.splitlines() if "feat/done" in ln][0]
+        fresh_line = [ln for ln in status.splitlines() if "feat/fresh" in ln][0]
+        self.assertIn("[closeout:completed]", done_line)
+        self.assertIn("已合入，可清理", done_line)
+        self.assertNotIn("已合入", fresh_line)
+        (wt/"follow-up").write_text("still needed")
+        self.call("git", "add", "follow-up", cwd=wt)
+        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                  "commit", "-qm", "More work after the merge", cwd=wt)
+        status = self.call(self.tool, "status")
+        self.assertNotIn("可清理", status)
+        self.assertIn("新增提交", status)
+        self.call(self.tool, "remove", "done", "--remove-external", "--delete-branch", "--merged", ok=False)
+        self.assertTrue((wt/"follow-up").is_file())
+        self.call("git", "show-ref", "--verify", "refs/heads/feat/done")

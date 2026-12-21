@@ -3,6 +3,8 @@
 This file is the platform-neutral contract for SDD work. Codex skills, Claude Code
 skills, Cursor rules, Antigravity skills, and other agents should all preserve this artifact model.
 
+Run commands from the target worktree root. Set `SDD_RESOLVE` to the resolver in the loaded shared skill (default project install: `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`). Use `"$SDD_RESOLVE" path <resource>` to locate individual files, with project overrides taking precedence.
+
 ## Core Rule
 
 A work item is complete only when every requirement can be traced through:
@@ -84,7 +86,7 @@ Work item identity:
 - `plan`: each `AC` maps to at least one `PLAN` item and test strategy; `extended` lane includes `data-model.md`/`contracts/` and required `docs/raw/` snapshots (no bare URLs).
 - `tasks`: each `PLAN` item maps to executable TDD tasks with file paths and completion criteria.
 - `analyze`（`extended` 必做 / `standard` 可选）: `analysis.md` verdict is `Go` or `Conditional Go` with user approval at `awaiting_approval`.
-- **Entering `phase: implement`（规划态退出硬门禁）**: MUST satisfy all three: (1) `.sdd/scripts/sdd-worktree.sh check <slug>` exits 0; (2) all prior planning phases for the active `lane` reached `completed` (including `analyze` for `extended` and frozen snapshots for required raw inputs); (3) user explicitly approved leaving planning (not in read-only Plan Mode).
+- **Entering `phase: implement`（规划态退出硬门禁）**: MUST satisfy all three: (1) `"$SDD_RESOLVE" worktree check <slug>` exits 0; (2) all prior planning phases for the active `lane` reached `completed` (including `analyze` for `extended` and frozen snapshots for required raw inputs); (3) user explicitly approved leaving planning (not in read-only Plan Mode).
 - `implement`: all scoped tasks and unit tests pass inside the feature worktree.
 - `review`（`extended` 必做 / `standard` 推荐）: fresh-context read-only `wuxi-sdd-review` outputs `approve` (0 P0 issues) in `review.md`; `request_changes` rolls back to `phase: implement, status: rework`.
 - `verify`: each `AC` has real passing evidence inside the same worktree (`pass` or signed-off `conditional_pass`); `verify.md` and `meta.yaml` committed together. `fail` rolls back to `phase: implement, status: rework`.
@@ -124,7 +126,7 @@ rules are defined in `AGENT_ROUTING.md` (same directory). Platform-specific bind
 - **Living Wiki & Unified Sync (`wuxi-sdd-wiki`, Built-In Cross-Cutting Loop)**: `wuxi-sdd-wiki` is a default cross-cutting lifecycle loop (built-in auto-hooks + explicit standalone invocation), not merely optional governance:
   - **Entry auto-hook**: `wuxi-sdd-sketch` / `wuxi-sdd-specify` / `wuxi-sdd-plan` / `wuxi-sdd-loop` Phase A automatically run `wuxi-sdd-wiki` (`query`) against `docs/wiki/INDEX.md` and `docs/wiki/lessons.md` (and lightweight `init` bootstrap when missing on standard/extended/`wuxi-sdd-loop` tiers).
   - **Closeout auto-hook**: After merge / `wuxi-sdd-loop` Phase D / `wuxi-sdd-release-review` (`stable` or `rollback`), automatically run unified `wuxi-sdd-wiki` (`sync`), which in one pass covers (1) diff-to-doc consistency & retrofit check, (2) long-lived truth consolidation into `docs/wiki/` (and optional promotion of reusable `inputs/` to `docs/raw/`), and (3) rework/incident lesson logging in `docs/wiki/lessons.md` with frequency/severity promotion gates into `.sdd/constitution.md` or module wiki pages.
-- **Baselines**: `.sdd/baselines/karpathy-workflow.md` applies to all projects by default. Language/framework baselines (e.g., `spring-code-style.md`, `spring-javaformat.md`) are opt-in and enabled via `.sdd/constitution.md`, never assumed blindly for non-matching stacks.
+- **Baselines**: `wuxi-sdd-shared/baselines/karpathy-workflow.md` applies to all projects by default. Language/framework baselines (e.g., `spring-code-style.md`, `spring-javaformat.md`) are opt-in and enabled via `.sdd/constitution.md`, never assumed blindly for non-matching stacks.
 - **Diagrams**: Configured via `diagrams` in `.sdd/agent-routing.yaml` (all fields optional). Default to inline Mermaid (`default: mermaid`) inside `spec.md`, `plan.md`, `data-model.md`, and `docs/wiki/` (zero dependency, diff-friendly). When `diagrams.skill` is `auto` (default) or an explicit skill name and `diagrams.trigger` matches (`complex` by default: multi-swimlane collaboration, deployment topology, animated walkthroughs, review-grade visuals; or `always` / `manual`), collaborate with the matching installed diagram skill and save generated assets + source scripts under `workitems/<feature_id>/<output_dir>/` or `docs/wiki/<output_dir>/` (default `diagrams/`) using relative links. If `diagrams.skill` is `none` or no matching skill is installed, silently fall back to `diagrams.default` (Mermaid) — never a hard dependency.
 
 ## Path Conventions

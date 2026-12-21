@@ -8,12 +8,14 @@ description: >-
 disable-model-invocation: true
 license: MIT
 metadata:
-  version: "1.6.0"
+  version: "1.6.1"
   author: harry.ran
   role: 交付闭环编排者
 ---
 
 # SDD Loop Skill（开发-验证-修复闭环）
+
+> 在目标工作区根执行 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局或其他安装按同级 `../wuxi-sdd-shared/SKILL.md` 设置入口。下文 `protocol/`、`templates/`、`baselines/` 下的文件用 `"$SDD_RESOLVE" path <资源名>` 定位，当前工作区 `.sdd/` 覆写优先。
 
 **定位**：新需求（A1）与问题修复（A2）两条入口共用同一套端到端交付闭环——先**生成或更新 SDD 产物**，在**范围无异议**后自动编排实现、分层验证与修复循环，并通过三振止损和范围外问题隔离守住变更边界。
 
@@ -29,7 +31,7 @@ metadata:
 | 阶段 | 委托 Skill | 产物 |
 |---|---|---|
 | 宪章对齐 | `wuxi-sdd-constitution` | `.sdd/constitution.md` 约束确认 |
-| 工作区隔离 | `wuxi-sdd-orchestrator` / `.sdd/scripts/sdd-worktree.sh` | 独立 worktree + feature 分支 |
+| 工作区隔离 | `wuxi-sdd-orchestrator` / `"$SDD_RESOLVE" worktree` | 独立 worktree + feature 分支 |
 | 草图 / 规格 | `wuxi-sdd-sketch` · `wuxi-sdd-specify` · `wuxi-sdd-clarify-analyze` | `sketch.md` / `spec.md` / `clarify.md` |
 | 方案 / 任务 | `wuxi-sdd-plan` · `wuxi-sdd-tasks` | `plan.md` / `tasks.md` |
 | 范围变更 | `wuxi-sdd-change-control` | 回写 spec / plan / tasks |
@@ -70,11 +72,11 @@ Phase D  wuxi-sdd-verify 正式结论 + 内置 wuxi-sdd-wiki (sync) 统一知识
 
 ### Phase A：工作区就位与梳理登记
 
-0. **工作区隔离（前置，遵循 `.sdd/protocol/WORKSPACE_ISOLATION.md`）**：
-   - **CLI / 非 Antigravity 场景**：执行 `.sdd/scripts/sdd-worktree.sh create <slug> [--base <branch>] [--dir <路径>]`；
-   - **Antigravity / 宿主托管场景**（凡含 Antigravity 参与的多 Agent 协同优先由 Antigravity 建区，供 Orca/Codex/Pi/DeepSeek 共享）：在宿主建好 worktree 后运行 `.sdd/scripts/sdd-worktree.sh adopt <slug> [--name "<显示名>"] [--base <branch>]`；
+0. **工作区隔离（前置，遵循 `protocol/WORKSPACE_ISOLATION.md`）**：
+   - **CLI / 非 Antigravity 场景**：执行 `"$SDD_RESOLVE" worktree create <slug> [--base <branch>] [--dir <路径>]`；
+   - **Antigravity / 宿主托管场景**（凡含 Antigravity 参与的多 Agent 协同优先由 Antigravity 建区，供 Orca/Codex/Pi/DeepSeek 共享）：在宿主建好 worktree 后运行 `"$SDD_RESOLVE" worktree adopt <slug> [--name "<显示名>"] [--base <branch>]`；
    - 将输出的四元组 `base_branch` / `feature_branch` / `worktree_name` / `worktree` 写入 `meta.yaml`，在该 worktree 内落盘产物。
-   - 已有 workitem 先执行 `.sdd/scripts/sdd-worktree.sh check <slug>`；主检出纯文档/流程例外须已登记 `isolation_override`。
+   - 已有 workitem 先执行 `"$SDD_RESOLVE" worktree check <slug>`；主检出纯文档/流程例外须已登记 `isolation_override`。
 0.5. **内置知识检索与工作区输入固化（A1 / A2 共用，自动执行）**：
    - **前置知识检查**：若 `docs/wiki/INDEX.md` 已存在 → 自动按 `wuxi-sdd-wiki`（`query`）只读查阅 `INDEX.md`、`lessons.md`（匹配相关模块避坑条）及 0–3 篇关联页；若不存在且非简易单点改动 → 自动触发 `wuxi-sdd-wiki`（`init` 轻量冷启动）建最小 `docs/wiki/INDEX.md` + `lessons.md`，不阻塞主流程。
    - **原始输入固化**：若本次需求（飞书 PRD / Figma / 外部 PDF）或缺陷（工单 / 报错日志 / 截图）附带在线或外部资料，一次性固化至当前 worktree 的 `workitems/{YYYYMMDD}-{feature-slug}/inputs/`（`SOURCES.md` 登记 `SRC-xxx` + 静态快照/脱敏摘要；大二进制与敏感原件不入 git）。后续 Phase B–D 只读固化输入，中途外部文档改版走 `wuxi-sdd-change-control`。
@@ -121,7 +123,7 @@ Phase D  wuxi-sdd-verify 正式结论 + 内置 wuxi-sdd-wiki (sync) 统一知识
 
 ### Phase B：实现与独立审查（委托 `wuxi-sdd-implement` → `wuxi-sdd-review`）
 
-1. 按 `wuxi-sdd-implement` 与 `.sdd/protocol/AGENT_ROUTING.md` 执行 `tasks.md`（主对话调度、编码子对话在目标 worktree 内按 TDD 实现、不越出 `plan.md` 文件清单）。
+1. 按 `wuxi-sdd-implement` 与 `protocol/AGENT_ROUTING.md` 执行 `tasks.md`（主对话调度、编码子对话在目标 worktree 内按 TDD 实现、不越出 `plan.md` 文件清单）。
 2. 每完成一个 **logical chunk**：运行对应单测/静态检查 → 通过后由主对话更新 `tasks.md` 状态，并按下方 [Commit 策略](#commit-策略) 处理提交。
 3. 全部实现任务完成后，**标准流推荐 / 扩展流强制**调用 `wuxi-sdd-review`（新鲜上下文、只读审查子对话）审查 `git diff` 与单测有效性；存在 P0 意见先由编码子对话修复至 `approve`。
 4. 审查通过后（`phase: review, status: completed`），将 `meta.yaml` 切入 `phase: verify`、`status: pending`。
@@ -134,7 +136,7 @@ Phase D  wuxi-sdd-verify 正式结论 + 内置 wuxi-sdd-wiki (sync) 统一知识
 
 #### C.0 环境预检
 
-- 按当前仓库的环境文档、`.sdd/` 配置或项目环境技能检查/启动本地或目标验收栈，并确认服务由**当前 worktree** 构建的产物提供（共享端口/容器先跑 `.sdd/scripts/sdd-worktree.sh status` 排查占用）。
+- 按当前仓库的环境文档、`.sdd/` 配置或项目环境技能检查/启动本地或目标验收栈，并确认服务由**当前 worktree** 构建的产物提供（共享端口/容器先跑 `"$SDD_RESOLVE" worktree status` 排查占用）。
 - 环境未就绪或冒烟失败时，**先修环境**再动业务代码。
 
 #### C.1 分层验收顺序（强制）
@@ -220,7 +222,7 @@ L1/L2 单测与静态检查  →  L3 浏览器/人工点验 + 接口验证  → 
      - ② 若改变了项目架构、领域规则、接口契约或环境配置，将已确认新真相覆盖归并到 `docs/wiki/`（若 `inputs/` 中有跨需求长期复用原料，按需归档到 `docs/raw/`）；
      - ③ 若本次出现三振返工（`verify-failures.md`）、Review P0 或典型踩坑，去重累加记入项目级 `docs/wiki/lessons.md`（达到晋升阈值或高危再标 `candidate` 交人工评估是否入模块 Wiki 或 `.sdd/constitution.md`）；
    - A2 涉及跨环境或典型排障根因时，可将背景/根因/处置命令沉淀到项目排障/事故文档（可选择已安装的复盘技能协助整理）。
-4. **合回与上线观察**：验证通过后可用 `.sdd/scripts/sdd-worktree.sh merge <slug>` 合回 `base_branch`（外部托管 worktree 默认保留宿主目录，必要时加 `--remove-external`；远程 PR 合入用 `remove <slug> --delete-branch --merged`）；不启用上线观察的交付随 `wuxi-sdd-wiki (sync)` 在 `base_branch` 收口置 `phase: closeout, status: completed` 并记录 `merged_into`；涉及正式环境发布的改动，继续走 `wuxi-sdd-release-review` 完成发布审批与观察窗闭环。
+4. **合回与上线观察**：验证通过后可用 `"$SDD_RESOLVE" worktree merge <slug>` 合回 `base_branch`（外部托管 worktree 默认保留宿主目录，必要时加 `--remove-external`；远程 PR 合入用 `remove <slug> --delete-branch --merged`）；不启用上线观察的交付随 `wuxi-sdd-wiki (sync)` 在 `base_branch` 收口置 `phase: closeout, status: completed` 并记录 `merged_into`；涉及正式环境发布的改动，继续走 `wuxi-sdd-release-review` 完成发布审批与观察窗闭环。
 
 ---
 
@@ -242,7 +244,7 @@ L1/L2 单测与静态检查  →  L3 浏览器/人工点验 + 接口验证  → 
 
 ## 质量门禁
 
-- 未过工作区检查（`sdd-worktree.sh check`）且无 `isolation_override` → 停止。
+- 未过工作区检查（`"$SDD_RESOLVE" worktree check`）且无 `isolation_override` → 停止。
 - Phase A 范围门禁未过（无 spec/问题登记、存在未决 `[NEEDS CLARIFICATION]`）→ 禁止写实现代码。
 - 同一问题三振（≥ 3 轮未解决）→ 强制停损并记录 `verify-failures.md`，禁止无限重试。
 - 严禁伪造验证结果或退出码；严禁将范围外修复夹带进本期 commit。

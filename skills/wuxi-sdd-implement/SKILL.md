@@ -3,18 +3,20 @@ name: wuxi-sdd-implement
 description: 按任务依赖图或简易流草图执行实现，遵循 AGENT_ROUTING 路由协议，支持串行、单 worktree 轻量并行与多子 worktree 并行模式。
 license: MIT
 metadata:
-  version: "1.5.0"
+  version: "1.5.1"
   author: harry.ran
   role: 软件工程师
 ---
 
 # SDD Implement Skill
 
+> 在目标工作区根执行 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局或其他安装按同级 `../wuxi-sdd-shared/SKILL.md` 设置入口。下文 `protocol/`、`templates/`、`baselines/` 下的文件用 `"$SDD_RESOLVE" path <资源名>` 定位，当前工作区 `.sdd/` 覆写优先。
+
 当 `tasks.md`（标准/扩展流）或 `sketch.md`（简易流）已就绪，需要按计划执行代码实现与单元测试时使用本 skill。
 
 ## 角色与会话分工
 
-遵循 `.sdd/protocol/AGENT_ROUTING.md` 的调度与执行分工（具体子智能体与模型由消费仓库 `.sdd/agent-routing.yaml` 的 `coding` / `wuxi-sdd-implement` 配置或平台默认决定，不写死特定 IDE/模型名）：
+遵循 `protocol/AGENT_ROUTING.md` 的调度与执行分工（具体子智能体与模型由消费仓库 `.sdd/agent-routing.yaml` 的 `coding` / `wuxi-sdd-implement` 配置或平台默认决定，不写死特定 IDE/模型名）：
 
 | 层 | 执行者 | 职责 |
 |---|---|---|
@@ -36,13 +38,13 @@ metadata:
 
 ## 前置门禁：工作区隔离与规划态退出（所有模式共用，不可跳过）
 
-协议：`.sdd/protocol/WORKSPACE_ISOLATION.md` 与 `.sdd/protocol/SDD_PROTOCOL.md`。开始第一条任务前：
+协议：`protocol/WORKSPACE_ISOLATION.md` 与 `protocol/SDD_PROTOCOL.md`。开始第一条任务前：
 
-1. 运行 `.sdd/scripts/sdd-worktree.sh check {feature-slug}`。
+1. 运行 `"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree check {feature-slug}`。
 2. 退出码非 0（位于主检出 / 分支不匹配 / 当前目录与 `meta.yaml.worktree` 不一致）→ **停止实现**，报告当前目录与期望 worktree，提示 `create {feature-slug}` 或在宿主托管工作区内运行 `adopt {feature-slug}`；不得「先在这里改了再说」。
 3. **规划态退出核验**：确认前置规划阶段已达 `status: completed`（扩展流 `lane: extended` 须已完成 `phase: analyze` 且 `analysis.md` 为 `Go`/`Conditional Go`、必需外部参考已固化快照非裸 URL），且用户已显式批准退出规划态（非只读 Plan Mode），随后将 `meta.yaml` 推进为 `phase: implement`、`status: in_progress`。
-4. 传给编码子智能体的任务提示词必须写明**工作目录 = 该 worktree**（或对应子 worktree）；子智能体执行前先确认处于正确目录与分支。
-5. 实现期间禁止 `git stash` / `git checkout` / `git switch` / 修改主检出目录。需要同步基线更新时在本 worktree 内执行 `.sdd/scripts/sdd-worktree.sh rebase {feature-slug}` 或 `git rebase {base_branch}`。
+4. 传给编码子智能体的任务提示词必须写明**工作目录 = 该 worktree**（或对应子 worktree）；子智能体执行前先确认处于正确目录与分支。传递 `SDD_RESOLVE` 的设置方式，确保新会话在自己的工作区也能运行检查。
+5. 实现期间禁止 `git stash` / `git checkout` / `git switch` / 修改主检出目录。需要同步基线更新时在本 worktree 内执行 `"$SDD_RESOLVE" worktree rebase {feature-slug}` 或 `git rebase {base_branch}`。
 6. 例外仅限 `meta.yaml.isolation_override` 已登记的主检出纯流程/文档类 workitem（外部托管 worktree 走 `adopt` 与编码路径，不使用 `isolation_override`）。
 
 ## 执行模式
@@ -87,8 +89,8 @@ metadata:
   - 所有编码子智能体共享当前 feature worktree，**严格限定**只改各自 `subagent-prompts/phase-N.md` 声明的文件集合；
   - **强制规则**：并行子智能体**禁止修改 `tasks.md`/`meta.yaml`**，**禁止执行任何 `git` 写操作（`add`/`commit`/`stash`/`checkout`/`switch`）**；状态更新与合并验证统一由主对话在全部子智能体返回后串行收口。
 - **方式 B（多子 worktree 树形并行，推荐用于多独立 Story / 需各自编译与提交）**：
-  - 基于当前 `feat/{feature-slug}` 切出子 worktree（`.sdd/scripts/sdd-worktree.sh create {slug}-p3 --base feat/{feature-slug}`），各编码子智能体在独立目录内完整跑构建与 TDD，互不踩踏缓存与工作树；
-  - 完成后用 `.sdd/scripts/sdd-worktree.sh merge {slug}-p3` 逐个合回 `feat/{feature-slug}`，再由主对话跑全量回归。
+  - 基于当前 `feat/{feature-slug}` 切出子 worktree（`"$SDD_RESOLVE" worktree create {slug}-p3 --base feat/{feature-slug}`），各编码子智能体在独立目录内完整跑构建与 TDD，互不踩踏缓存与工作树；
+  - 完成后用 `"$SDD_RESOLVE" worktree merge {slug}-p3` 逐个合回 `feat/{feature-slug}`，再由主对话跑全量回归。
 
 **冲突降级**：若两个 Phase 操作同一文件或共享同一构建/测试锁，退为串行执行，不强行并行。
 
@@ -105,7 +107,7 @@ metadata:
 
 ## 质量门禁
 
-- 第一条任务开始前 `sdd-worktree.sh check` 退出码 0（结果记入 `tasks.md` T-001）。
+- 第一条任务开始前 `"$SDD_RESOLVE" worktree check` 退出码 0（结果记入 `tasks.md` T-001）。
 - 每个完成任务附有真实执行的验证结果（测试、lint、格式化退出码）。
 - 测试先行（TDD）：行为改动具备测试先失败再通过的证据，且覆盖正常/边界/异常路径。
 - 实现范围与 `plan.md` 文件清单一致；全部实现完成后建议经过独立只读 `wuxi-sdd-review` 再进 `wuxi-sdd-verify`。

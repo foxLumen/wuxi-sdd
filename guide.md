@@ -28,8 +28,8 @@ bash ../wuxi-sdd/sdd.sh doctor
 | doctor exit code | Meaning | Next step |
 | --- | --- | --- |
 | 0 | The project files match the base branch | Reopen the project and try `wuxi-sdd-sketch` |
-| 1 | A file is missing or changed, or a branch, setting or ignore rule needs attention | Check the reported path. If you use a branch other than `master`, set `SDD_BASE_BRANCH` in the primary checkout’s `.sdd/worktree.conf` and check again |
-| 2 | The installation works here but the base branch lacks some files or has another version | Review the changes and include the files in the base branch if appropriate, or install in the new worktree. In this case `init` warns and exits 0 |
+| 1 | An active resource is outdated, a file is missing or changed, or project settings need attention | Check the reported path. If you use a branch other than `master`, set `SDD_BASE_BRANCH` in the primary checkout’s `.sdd/worktree.conf` and check again |
+| 2 | The installation works here but the base branch is missing additions, updates or deletions | Review the changes and include the files in the base branch if appropriate, or install in the new worktree. In this case `init` warns and exits 0 |
 
 A new worktree starts from the base commit. Uncommitted installation files stay in your original checkout. The check inspects files and Git state. Only your client can confirm that it loaded the skills.
 
@@ -60,24 +60,42 @@ When a pattern recurs (by default, three occurrences across work items) or a ser
 
 ## Already have the skills globally?
 
-If your client provides all 15 skills, install just the project files. This check skips global skill discovery.
+If your client already provides all 16 skills (including `wuxi-sdd-shared`), install just the project config files (`.sdd/worktree.conf` and `.sdd/agent-routing.yaml`). Add `--standalone` only if teammates without global skills also need read-only copies under `.sdd/`. Without `--with-skills`, the check looks for the resolver specified by `SDD_RESOLVE`, then project and global skills under `.agents`, `.cursor`, `.claude`, and `.codex`, then standalone files. It checks the files without starting your client.
 
 ```sh
 bash ../wuxi-sdd/scripts/install-to-project.sh .
 bash ../wuxi-sdd/scripts/install-to-project.sh . --doctor
 ```
 
+Run these commands at the root of your target worktree. For global skills, set the resolver to `"$HOME/.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh"`. Standalone installs use `.sdd/scripts/sdd-resolve.sh`. See the [shared skill](skills/wuxi-sdd-shared/SKILL.md) for other clients.
+
+```sh
+export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh
+"$SDD_RESOLVE" path templates/workitem/tasks.md
+"$SDD_RESOLVE" worktree status
+```
+
+Overrides in the current worktree’s `.sdd/` take precedence file by file. Review custom scripts before allowing a single invocation. Keep the worktree if commits were added after the merge. Even with `--merged`, removing a branch checks its tip. For a squash or rebase, independently verify the original full head ID from the merged PR. See [cleanup rules](skills/wuxi-sdd-shared/protocol/WORKSPACE_ISOLATION.md).
+
 ## Update, restore or uninstall
 
 Preview the new package, then repeat the original installation command. The installer keeps your existing `worktree.conf` and `agent-routing.yaml`. It backs up changed managed files under the Git directory and prints the location. If a check fails after installation, compare backups before restoring files. There is no automatic rollback.
+
+After upgrading from 0.10.x, check for old copies with `doctor`. If any remain, preview cleanup first. Standalone users should repeat the installation with `--standalone`.
+
+```sh
+bash ../wuxi-sdd/scripts/install-to-project.sh . --prune-legacy --dry-run
+```
+
+Review the list before running the command again without `--dry-run`. Cleanup backs up and removes only files matching a known 0.10.x layout, path and SHA-256 digest. It keeps customizations, standalone copies and files of uncertain origin. Review differences and repeat `bash ../wuxi-sdd/sdd.sh doctor`. Include deletions on the base branch so new worktrees do not restore old files.
 
 To uninstall, use your preview or Git history to identify installed copies. Restore previous files as needed. Keep the project constitution, work items, wiki, local configuration and active worktrees. Remove the added ignore rule only when you no longer need it.
 
 ## Worktrees and diagrams
 
-- The [worktree helper](protocol/WORKSPACE_ISOLATION.md) reads six plain-text settings. Use an ignored relative directory, `@home/...` or `@sibling/...`. Local sync is off by default and accepts only non-sensitive regular files ignored at both ends. Review local changes before moving, merging or cleaning up a worktree.
+- The [worktree helper](skills/wuxi-sdd-shared/protocol/WORKSPACE_ISOLATION.md) reads six plain-text settings. Use an ignored relative directory, `@home/...` or `@sibling/...`. Local sync is off by default and accepts only non-sensitive regular files ignored at both ends. Review local changes before moving, merging or cleaning up a worktree.
 - To use [Wuxi Fig](https://github.com/foxLumen/wuxi-fig), install it separately. Set `skill: wuxi-fig` and `trigger: always` in the existing `diagrams` section of `.sdd/agent-routing.yaml`. Routing never downloads skills and falls back to inline diagrams if the skill is unavailable.
-- Redistribute project files with `.sdd/LICENSE` and `.sdd/THIRD_PARTY_NOTICES.md`. Include the [MIT license](LICENSE) with any standalone skill.
+- Redistribute project files with `wuxi-sdd-shared/LICENSE` and `wuxi-sdd-shared/THIRD_PARTY_NOTICES.md` (or `.sdd/LICENSE` and `.sdd/THIRD_PARTY_NOTICES.md` when using `--standalone`). Include the [MIT license](LICENSE) with any standalone skill.
 
 ## When to use Wuxi SDD
 
@@ -88,6 +106,6 @@ From the first feature onward, your team can trace why a rule exists and which t
 | Break a feature spec into a plan and tasks | [Spec Kit](https://github.com/github/spec-kit) |
 | Review changes against existing specs and archive them | [OpenSpec](https://github.com/Fission-AI/OpenSpec) |
 | Guide an agent through test-driven development and task reviews | [Superpowers](https://github.com/obra/superpowers) |
-| Verify the implementation and tests against each requirement, then reuse business rules and debugging lessons | [Wuxi SDD workflow](protocol/SDD_PROTOCOL.md) |
+| Verify the implementation and tests against each requirement, then reuse business rules and debugging lessons | [Wuxi SDD workflow](skills/wuxi-sdd-shared/protocol/SDD_PROTOCOL.md) |
 
 Use `wuxi-sdd-sketch` for a small change, `wuxi-sdd-specify` for a feature spanning modules or `wuxi-sdd-loop` to investigate a bug. Independent review requires a fresh read-only session. If the client cannot start one, the report must disclose self-review.

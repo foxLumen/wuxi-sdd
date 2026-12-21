@@ -2,6 +2,8 @@
 
 本文件是 `SDD_PROTOCOL.md` 的配套约束，平台中立。所有 SDD skill 在进入规划、实现、验证或合并阶段前必须遵守。
 
+> 在目标工作区根目录使用 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局安装改用 `export SDD_RESOLVE="$HOME/.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh"`，独立安装用 `export SDD_RESOLVE=.sdd/scripts/sdd-resolve.sh`。其他安装使用当前加载的共享技能入口。用 `"$SDD_RESOLVE" path <资源名>` 定位协议和模板，按文件优先使用项目覆写。
+
 ## 核心规则
 
 **一个 workitem = 一个 feature 分支 + 一个独立 git worktree。**
@@ -46,7 +48,7 @@
 | 阶段（`phase`） | 门禁 | 失败处理 |
 |---|---|---|
 | `sketch` / `specify` 落盘前 | 独立 worktree 已就位（`create` 或宿主建区后 `adopt`）；`meta.yaml` 写齐 `base_branch` / `feature_branch` / `worktree_name` / `worktree` | 先建区或 `adopt`，再写产物 |
-| `implement` 进入前 | `.sdd/scripts/sdd-worktree.sh check [<slug>]` 退出码 0；前置规划阶段达 `status: completed` 且获用户批准 | 停止实现，报告并等待切回绑定 worktree 或完成规划门禁 |
+| `implement` 进入前 | `"$SDD_RESOLVE" worktree check [<slug>]` 退出码 0；前置规划阶段达 `status: completed` 且获用户批准 | 停止实现，报告并等待切回绑定 worktree 或完成规划门禁 |
 | `review` / `verify` | review 与 verify 在同一 worktree 内执行；`verify.md` 记录脱敏 worktree 路径与分支 | 不得在主检出补做验证 |
 | `closeout` / 合回清理 | `merge <slug>` 合回 `base_branch`（外部宿主目录默认保留，由宿主归档或显式 `--remove-external` 清理）；远程 PR 用 `remove <slug> --delete-branch --merged` | 已登记且按策略保留的目录正常验收。未登记目录只提示核对，禁止据此删除 |
 
@@ -74,25 +76,26 @@
 
 - **本地一键合回（推荐）**：
   ```bash
-  .sdd/scripts/sdd-worktree.sh merge <slug> [--rebase] [--strategy merge|ff|squash] [--remove-external]
+  "$SDD_RESOLVE" worktree merge <slug> [--rebase] [--strategy merge|ff|squash] [--remove-external]
   ```
   脚本通过 `resolve_worktree_path` 自动定位真实目录（不限 `.worktrees/`），合并前校验工作区干净、按策略合入 `base_branch`：
   - 若为 SDD 自建目录（`$WT_ROOT/<slug>`），合入后仅在无被忽略的本地文件时自动清理工作区与分支。无法确认时保留，核对并备份后再处理。
   - 若为外部宿主托管目录（Antigravity / Orca / Codex / Pi / DeepSeek 等）：默认**保留外部物理目录**，避免删崩活动会话 CWD 或孤立宿主状态句柄（在宿主 UI 归档，或切回主检出后加 `--remove-external` 清理）；
   - **不在合入后再往 feature 分支回填 `merged_commit`**（避免制造未合入新提交导致无法删分支的死锁）；`merged_into` 与 `phase: closeout, status: completed` 随主干收口提交落盘。
 - **远程 PR 合入（含 Squash / Rebase Merge）**：
-  PR 合入后本地执行：
+  同步本地基线并检查 `status`。若分支头已包含在基线中，可用下列命令清理。
   ```bash
-  .sdd/scripts/sdd-worktree.sh remove <slug> --delete-branch --merged [--remove-external]
+  "$SDD_RESOLVE" worktree remove <slug> --delete-branch --merged [--remove-external]
   ```
-  避免 `squash` 后 `git merge-base --is-ancestor` 误报未合入。
+  `--merged` 不跳过校验。远程 Squash / Rebase 改写提交时，从**已合入的 PR 记录**独立核对原分支头，另加 `--merged-head <原始完整提交号>`。脚本离线比对提交号，不能代查 PR。禁止用本地 HEAD 代填。无法核实或合入后有新提交时保留分支和工作区。
+- **如何读 `status`**：`closeout` 和 `merged_into` 只表示历史记录。基线或绑定不明时显示「已记录合入，待核对」。确认当前分支头已合入且无本地文件时才显示「已合入，可清理」。发现合入后有新增提交时，保留工作区，先审查新增差异。即便使用 `--force`，删除分支仍要核实合入。
 
 ### 3. 叠分支级联变基（Stacked Branch）
 
 当 `feat/b` 基于 `feat/a` 切出，而 `feat/a` 经过修改、rebase 或 squash 合入 `master` 后：
 
 ```bash
-.sdd/scripts/sdd-worktree.sh rebase <slug-b> --onto master
+"$SDD_RESOLVE" worktree rebase <slug-b> --onto master
 ```
 
 随后把 `feat/b` 的 `meta.yaml.base_branch` 更新为 `master`，并在 `feat/b` 内重跑验证。
@@ -123,15 +126,15 @@
 ## 命令速查
 
 ```bash
-.sdd/scripts/sdd-worktree.sh create <slug> [--base <branch>] [--branch <name>] [--dir <root-dir>] [--name <workspace-name>]
-.sdd/scripts/sdd-worktree.sh adopt  <slug> [--name <workspace-name>] [--base <branch>] [--branch <name>]
-.sdd/scripts/sdd-worktree.sh check  [<slug>]
-.sdd/scripts/sdd-worktree.sh status
-.sdd/scripts/sdd-worktree.sh sync   [<slug>]
-.sdd/scripts/sdd-worktree.sh rebase <slug> [--onto <new-base>]
-.sdd/scripts/sdd-worktree.sh merge  <slug> [--strategy merge|ff|squash] [--rebase] [--keep-worktree] [--remove-external]
-.sdd/scripts/sdd-worktree.sh remove <slug> [--force] [--delete-branch] [--merged] [--remove-external]
-.sdd/scripts/sdd-worktree.sh prune
+"$SDD_RESOLVE" worktree create <slug> [--base <branch>] [--branch <name>] [--dir <root-dir>] [--name <workspace-name>]
+"$SDD_RESOLVE" worktree adopt  <slug> [--name <workspace-name>] [--base <branch>] [--branch <name>]
+"$SDD_RESOLVE" worktree check  [<slug>]
+"$SDD_RESOLVE" worktree status
+"$SDD_RESOLVE" worktree sync   [<slug>]
+"$SDD_RESOLVE" worktree rebase <slug> [--onto <new-base>]
+"$SDD_RESOLVE" worktree merge  <slug> [--strategy merge|ff|squash] [--rebase] [--keep-worktree] [--remove-external]
+"$SDD_RESOLVE" worktree remove <slug> [--force] [--delete-branch [--merged [--merged-head <完整提交号>]]] [--remove-external]
+"$SDD_RESOLVE" worktree prune
 ```
 
 ## 路径约定

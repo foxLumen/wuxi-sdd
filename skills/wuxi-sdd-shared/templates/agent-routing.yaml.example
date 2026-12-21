@@ -1,5 +1,5 @@
 # SDD Agent 路由配置（可选；安装到消费仓库为 .sdd/agent-routing.yaml）
-# 规则详情见 .sdd/protocol/AGENT_ROUTING.md。本文件留空或删除时，全部按平台默认灵活执行。
+# 规则详情见 wuxi-sdd-shared/protocol/AGENT_ROUTING.md。本文件留空或删除时，全部按平台默认灵活执行。
 # 禁止写入本机绝对路径或任何密钥。
 #
 # ==================== 使用规则速查 ====================

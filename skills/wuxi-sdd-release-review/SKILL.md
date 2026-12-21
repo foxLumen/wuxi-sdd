@@ -8,18 +8,20 @@ description: >-
   Use when 发布审查、发布前门禁、上线前检查、部署后观察、上线冒烟、灰度观察、发布收口、回滚复盘。
 license: MIT
 metadata:
-  version: "2.3.0"
+  version: "2.3.1"
   author: harry.ran
   role: 发布经理
 ---
 
 # SDD Release Review Skill（发布前审查 · 部署与上线观察）
 
+> 在目标工作区根执行 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局或其他安装按同级 `../wuxi-sdd-shared/SKILL.md` 设置入口。下文 `protocol/`、`templates/`、`baselines/` 下的文件用 `"$SDD_RESOLVE" path <资源名>` 定位，当前工作区 `.sdd/` 覆写优先。
+
 覆盖交付最后两道关口：**阶段一（发布前审查）** 决定能否放行上线；**阶段二（部署与上线观察）** 确认真实上线后的稳定度并完成最终关单或回滚闭环。
 
 ## 角色与边界
 
-**发布经理**（遵循 `.sdd/protocol/AGENT_ROUTING.md`）：
+**发布经理**（遵循 `protocol/AGENT_ROUTING.md`）：
 - 对全链路追溯完整性、风险可控性与上线后真实稳定状态负责。
 - **平台与部署解耦**：本 skill **不硬编码具体部署命令**（如 `kubectl`、`docker compose` 或项目专属部署脚本）；实际发布动作委托给消费仓库自身的 CI/CD、发布文档或配套环境技能执行，本 skill 负责标准化门禁、留痕与观察期证据核查。
 - **不直接改业务代码**：发现缺陷或上线回归时路由回 `wuxi-sdd-implement` / `wuxi-sdd-loop` 修复。
@@ -39,7 +41,7 @@ metadata:
 1. **前置核验**：确认 `verify.md` 结论为 `pass` 或 `conditional_pass`（`fail` 直接拒绝）；若启用了 `wuxi-sdd-review`，确认 `review.md` 为 `approve`（无未解 P0）。
 2. **全链路追溯**：核对 `FR/NFR → AC → PLAN → T → TEST → REVIEW → EVID` 链路完整，无漏验项。
 3. **风险与回滚核查**：确认灰度顺序、向后兼容性、回滚触发条件与回滚步骤可执行，且 `plan.md` 中声明的日志、指标、告警项在目标环境可观测。
-4. **写入 `release.md` 上半场**（按 `.sdd/templates/workitem/release.md`），输出发布审批结论并同步 `meta.yaml`：
+4. **写入 `release.md` 上半场**（按 `templates/workitem/release.md`），输出发布审批结论并同步 `meta.yaml`：
    - `approve` → `phase: release`、`status: completed`（随 feature 分支提交后执行 `merge` 合入 `base_branch`）；
    - `conditional_approve` → 必须明确条件、Owner、Deadline（待签字时 `phase: release, status: awaiting_approval`，签字后 `completed`）；
    - `reject` → 说明阻断项，将 `meta.yaml` 拨回目标上游阶段（`phase: implement` 或 `verify`）并置 `status: rework`。
@@ -78,7 +80,7 @@ metadata:
 
 ## 输出文件
 
-- `workitems/{YYYYMMDD}-{feature-slug}/release.md`（按 `.sdd/templates/workitem/release.md` 填写上下半场）
+- `workitems/{YYYYMMDD}-{feature-slug}/release.md`（按 `templates/workitem/release.md` 填写上下半场）
 - `workitems/{YYYYMMDD}-{feature-slug}/meta.yaml`（按正交状态机推进 `release: awaiting_approval/completed` → `observe: in_progress/completed|rework` → `closeout: completed`）
 - 仅 `rollback` 时同步更新：`docs/wiki/lessons.md`（高危 `candidate` 条目）
 

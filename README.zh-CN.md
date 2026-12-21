@@ -10,7 +10,7 @@ Wuxi SDD 是面向 AI 编程助手的**规格驱动开发插件**。团队把需
 
 你也可以单独用它梳理领域知识、追查一项设计决策的来由，或核对文档和代码是否一致。
 
-[安装到当前项目](#安装到当前项目) · [项目知识如何维护](guide.zh-CN.md#项目知识如何维护) · [15 个技能](skills/INDEX.md)
+[安装到当前项目](#安装到当前项目) · [项目知识如何维护](guide.zh-CN.md#项目知识如何维护) · [16 个技能](skills/INDEX.md)
 
 ## 订单显示“已支付”，为什么测试还没通过？
 
@@ -39,7 +39,7 @@ git clone --depth 1 https://github.com/foxLumen/wuxi-sdd.git ../wuxi-sdd &&
 bash ../wuxi-sdd/sdd.sh init
 ```
 
-`init` 安装 15 个技能和 `.sdd/` 项目文件。若提示基线分支（默认 `master`）缺文件，当前项目仍可试用。新工作区只会签出已提交的文件，详见[安装指南](guide.zh-CN.md)。
+`init` 安装 16 个技能（15 个工作流技能与共享协议/模板/脚本的 `wuxi-sdd-shared`）以及极简 `.sdd/` 项目配置。若提示基线分支（默认 `master`）缺文件，当前项目仍可试用。新工作区只会签出已提交的文件，详见[安装指南](guide.zh-CN.md)。
 
 ## 第一次用
 

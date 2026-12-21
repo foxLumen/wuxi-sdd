@@ -10,7 +10,7 @@ Wuxi SDD is a **spec-driven development plugin for coding agents**. Teams turn r
 
 You can also use the wiki on its own to document domain knowledge, trace a decision or check the docs against the code.
 
-[Install in your project](#install-in-your-project) · [How the project wiki works](guide.md#how-the-project-wiki-works) · [All 15 skills](skills/INDEX.md)
+[Install in your project](#install-in-your-project) · [How the project wiki works](guide.md#how-the-project-wiki-works) · [All 16 skills](skills/INDEX.md)
 
 ## The order says “Paid.” Why did the test fail?
 
@@ -41,7 +41,7 @@ git clone --depth 1 https://github.com/foxLumen/wuxi-sdd.git ../wuxi-sdd &&
 bash ../wuxi-sdd/sdd.sh init
 ```
 
-`init` installs 15 skills and the `.sdd/` project files. A warning about missing files on the base branch (default `master`) still lets you try the skills here. A new worktree only gets committed files. See the [installation guide](guide.md).
+`init` installs 16 skills (15 workflow skills plus `wuxi-sdd-shared` holding protocols, templates, baselines and the worktree script) and minimal `.sdd/` project config files. A warning about missing files on the base branch (default `master`) still lets you try the skills here. A new worktree only gets committed files. See the [installation guide](guide.md).
 
 ## Try it with your first feature
 

@@ -2,7 +2,7 @@
 
 > 使用方式：`wuxi-sdd-tasks` 为每个可并行的 User Story Phase 生成一份实例化后的提示词，
 > 存入 `workitems/{YYYYMMDD}-{feature-slug}/subagent-prompts/phase-N.md`，
-> 由 `wuxi-sdd-implement` 在并行模式下分发给编码子智能体执行（按 `.sdd/agent-routing.yaml` 的 `coding` 路由，见 `.sdd/protocol/AGENT_ROUTING.md`）。
+> 由 `wuxi-sdd-implement` 在并行模式下分发给编码子智能体执行（按 `.sdd/agent-routing.yaml` 的 `coding` 路由，见 `protocol/AGENT_ROUTING.md`）。
 
 ---
 
@@ -13,7 +13,7 @@
 **Feature**: `{feature-slug}`
 **Phase**: `{phase-name}`（例如：Phase 3 - User Story 1 - 用户登录）
 **Agent ID**: `{agent-id}`
-**工作目录**: `{worktree-path}`（默认 `.worktrees/{feature-slug}`，多子 worktree 模式为 `.worktrees/{feature-slug}-pN`；对应分支 `{branch-name}`）。开始前先执行 `.sdd/scripts/sdd-worktree.sh check`，非 0 立即停止并上报，不得在别处改文件。
+**工作目录**: `{worktree-path}`（默认 `.worktrees/{feature-slug}`，多子 worktree 模式为 `.worktrees/{feature-slug}-pN`；对应分支 `{branch-name}`）。进入该工作区根目录，核对实际分支。默认用项目入口。全局安装先执行 `export SDD_RESOLVE="$HOME/.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh"`，独立安装用 `export SDD_RESOLVE=.sdd/scripts/sdd-resolve.sh`，其他安装按主对话传递的入口设置。开始前先执行 `"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree check`，非 0 立即停止并上报，不得在别处改文件。
 
 ## 上下文文件（必须先读后写）
 

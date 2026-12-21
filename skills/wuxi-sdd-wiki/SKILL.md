@@ -8,12 +8,14 @@ description: >-
   Use when 初始化项目 wiki、导入外部或在线参考资料、查项目架构/领域文档、实现与文档一致性检查、更新过期文档、补写 SDD 文档、同步知识库、迭代复盘与经验沉淀、巡检 wiki 断链与待晋升条目。
 license: MIT
 metadata:
-  version: "2.3.0"
+  version: "2.3.1"
   author: harry.ran
   role: 知识库与文档治理专员
 ---
 
 # SDD Wiki Skill（活知识库 · 原料摄取 · 统一收口）
+
+> 在目标工作区根执行 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局或其他安装按同级 `../wuxi-sdd-shared/SKILL.md` 设置入口。下文 `protocol/`、`templates/`、`baselines/` 下的文件用 `"$SDD_RESOLVE" path <资源名>` 定位，当前工作区 `.sdd/` 覆写优先。
 
 贯穿 SDD 生命周期首尾的知识与文档治理中枢：**默认内置挂载在核心流程首尾自动触发，同时支持随时显式单独调用**。统一管理项目级原料、当前真相快照与跨工作区经验台账，避免知识散落在几十个历史 workitem 中失活。
 
@@ -37,7 +39,7 @@ metadata:
 
 ## 角色与会话分工
 
-**知识库与文档治理专员**（按 `.sdd/agent-routing.yaml` 的 `docs` / `wuxi-sdd-wiki` 路由执行，见 `.sdd/protocol/AGENT_ROUTING.md`）：只忠实反映已验证事实、原始输入快照与代码现状，不重新设计需求，对编造背景、篡改原文、掩盖越界改动零容忍；涉及宪章晋升或疑似偏离规格的拍板交由主对话请用户确认。
+**知识库与文档治理专员**（按 `.sdd/agent-routing.yaml` 的 `docs` / `wuxi-sdd-wiki` 路由执行，见 `protocol/AGENT_ROUTING.md`）：只忠实反映已验证事实、原始输入快照与代码现状，不重新设计需求，对编造背景、篡改原文、掩盖越界改动零容忍；涉及宪章晋升或疑似偏离规格的拍板交由主对话请用户确认。
 
 ## 输入
 

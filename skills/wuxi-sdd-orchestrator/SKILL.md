@@ -3,12 +3,14 @@ name: wuxi-sdd-orchestrator
 description: 为多需求或重型子任务分配独立 git worktree + 分支，检测文件冲突，协调拆分、叠分支变基、合回与共享资源排期。
 license: MIT
 metadata:
-  version: "1.4.1"
+  version: "1.4.2"
   author: harry.ran
   role: 项目经理
 ---
 
 # SDD Orchestrator Skill
+
+> 在目标工作区根执行 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局或其他安装按同级 `../wuxi-sdd-shared/SKILL.md` 设置入口。下文 `protocol/`、`templates/`、`baselines/` 下的文件用 `"$SDD_RESOLVE" path <资源名>` 定位，当前工作区 `.sdd/` 覆写优先。
 
 当需要同时开发多个 feature、或单个复杂 feature 需拆分多子 worktree 并行、或需协调叠分支变基与合回顺序时使用本 skill。单 feature 落盘前也必须先建工作区（见「单 feature 快速路径」）。
 
@@ -22,14 +24,14 @@ metadata:
 - 代码库文件结构
 - 各 feature 的 `plan.md`（File Map，已生成时）
 - `.sdd/worktree.conf`（基线分支、worktree 目录、需同步的本地文件）
-- 协议：`.sdd/protocol/WORKSPACE_ISOLATION.md`
+- 协议：`protocol/WORKSPACE_ISOLATION.md`
 
 ## 工作流程
 
-1. **盘点现状**：`.sdd/scripts/sdd-worktree.sh status` → 已有 worktree、分支、脏文件、孤儿目录；未登记目录先核实归属并保留用户文件。`prune` 只用于清理失效的 Git 登记。
+1. **盘点现状**：`"$SDD_RESOLVE" worktree status` → 已有 worktree、分支、脏文件、孤儿目录；未登记目录先核实归属并保留用户文件。`prune` 只用于清理失效的 Git 登记。
 2. **分配工作区**（每个 feature 一次，遵循跨 Agent 兼容策略）：
-   - **含 Antigravity 参与的多 Agent 协同**（如 Antigravity + Orca / Codex / Pi / DeepSeek 共享同一仓库）：**优先由 Antigravity 创建工作区**（因其不支持自定义根路径且无法读取外部自建目录，而其他 Agent 可通过 `git worktree list` 自动识别并共享 Antigravity 工作区），进入后运行 `.sdd/scripts/sdd-worktree.sh adopt <slug> [--name "<显示名>"] [--base <branch>]`；
-   - **非 Antigravity 场景**：既可由各宿主（Orca / Codex / Pi / DeepSeek / Cursor / Claude）建区后运行 `adopt <slug>`，也可按「切开 / 合回」执行 `.sdd/scripts/sdd-worktree.sh create <slug> [--base <branch>] [--dir <自定义路径>]`；
+   - **含 Antigravity 参与的多 Agent 协同**（如 Antigravity + Orca / Codex / Pi / DeepSeek 共享同一仓库）：**优先由 Antigravity 创建工作区**（因其不支持自定义根路径且无法读取外部自建目录，而其他 Agent 可通过 `git worktree list` 自动识别并共享 Antigravity 工作区），进入后运行 `"$SDD_RESOLVE" worktree adopt <slug> [--name "<显示名>"] [--base <branch>]`；
+   - **非 Antigravity 场景**：既可由各宿主（Orca / Codex / Pi / DeepSeek / Cursor / Claude）建区后运行 `adopt <slug>`，也可按「切开 / 合回」执行 `"$SDD_RESOLVE" worktree create <slug> [--base <branch>] [--dir <自定义路径>]`；
    - 将输出的四元组 `base_branch` / `feature_branch` / `worktree_name` / `worktree`（仓库相对路径或 `@sibling/...` / `@home/...` / `@external/...`，`isolation_override: ""`）写入该 feature 的 `meta.yaml`；
    - 文档目录 `workitems/{YYYYMMDD}-{slug}/` 在**该 worktree 内**创建并随 feature 分支提交。
 3. **建立 feature 依赖图**：
@@ -59,7 +61,7 @@ metadata:
 | 独立新 feature（CLI / 宿主托管） | `create <slug> [--dir <路径>]` 或宿主建区后 `adopt <slug>` | `merge <slug> [--rebase] [--strategy merge\|ff\|squash] [--remove-external]` |
 | 叠在未合入分支之上 / 单 feature 拆子 Story worktree | `create <slug> --base <parent-branch>` | 先 `merge` 回 `<parent-branch>`，父分支再往上合 |
 | 上游分支经修改/squash 合入 `<root>` 后更新下游 | `rebase <slug-child> --onto <root>`，再改 `meta.yaml.base_branch` | 重测后 `merge <slug-child>` |
-| 远程 PR（含 Squash Merge）已合入后清理本地 | — | `remove <slug> --delete-branch --merged` |
+| 远程 PR 已合入后清理本地 | 先同步本地基线并核对分支头 | `remove <slug> --delete-branch --merged`。Squash/Rebase 需另附 `--merged-head <已合入 PR 的原始完整提交号>`，无法确认则保留 |
 | 大工作区中途拆分为 A + B | 协同 `wuxi-sdd-change-control` 剥离未完成任务，为 B `create` 新 worktree | 各自独立 verify & merge |
 
 ## 并行隔离口径（与 `wuxi-sdd-implement` 一致）
@@ -77,7 +79,7 @@ metadata:
 
 | 冲突类型 | 建议策略 |
 |---|---|
-| 两个 feature 修改同一业务文件 | 串行执行，先完成优先级高的；后者在其 worktree 内 `sdd-worktree.sh rebase <slug>` |
+| 两个 feature 修改同一业务文件 | 串行执行，先完成优先级高的；后者在其 worktree 内 `"$SDD_RESOLVE" worktree rebase <slug>` |
 | 一个修改接口，一个实现该接口 | 接口方先行合入基线，实现方 `rebase` 或基于接口分支 `--base` 叠作 |
 | 共享工具类 / 配置文件 | 指定统一负责人，其他 feature 等待合入后 `rebase` |
 | 只读引用，无写冲突 | 可并行，不需要处理 |

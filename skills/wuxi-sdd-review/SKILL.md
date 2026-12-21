@@ -3,18 +3,20 @@ name: wuxi-sdd-review
 description: 以新鲜上下文、只读权限对当前 worktree 的代码与测试 diff 执行独立代码审查，核查需求覆盖、范围边界、并发/安全风险及单测有效性，输出 review.md 与 approve/request_changes 结论。Use when SDD 代码审查、实现完成后 code review、检查单测有效性、合并前审查。
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   author: harry.ran
   role: 代码审查工程师
 ---
 
 # SDD Review Skill（独立代码与测试审查）
 
+> 在目标工作区根执行 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局或其他安装按同级 `../wuxi-sdd-shared/SKILL.md` 设置入口。下文 `protocol/`、`templates/`、`baselines/` 下的文件用 `"$SDD_RESOLVE" path <资源名>` 定位，当前工作区 `.sdd/` 覆写优先。
+
 当实现完成（或单个重要 Phase 完成）、准备进入 `wuxi-sdd-verify` 或合并之前，对代码与测试变更执行独立审查时使用本 skill。
 
 ## 角色与会话分工
 
-**代码审查工程师**（遵循 `.sdd/protocol/AGENT_ROUTING.md` 与 `.sdd/agent-routing.yaml` 的 `review` / `wuxi-sdd-review` 配置）：
+**代码审查工程师**（遵循 `protocol/AGENT_ROUTING.md` 与 `.sdd/agent-routing.yaml` 的 `review` / `wuxi-sdd-review` 配置）：
 - **核心原则：代码实现者不得充当自己唯一的 Reviewer。**
 - **默认会话**：由主对话派发**新开干净上下文、只读权限**的审查子对话执行（不继承编码对话的试错上下文与思维定势；推荐在配置中选用与编码不同的强推理 `model` 做交叉盲审）。
 - **降级模式**：若运行平台不支持子对话，必须先显式重读 `git diff` 与 `spec.md`，逐条按下方 7 个维度盲审，并在 `review.md` 头部标注 `mode: self-review (degraded)`。
@@ -35,18 +37,18 @@ metadata:
    - 行为改动是否具备对应单元/集成测试，覆盖正常、边界、异常三类路径；
    - 是否存在「恒真断言」「只测 mock 返回值」「把核心被测逻辑本身 mock 掉」的伪覆盖；
    - 是否擅自删除、跳过（`skip`/`ignore`/`@Disabled`）或弱化既有测试断言。
-6. **工程宪章与技术基线**：是否遵守 `.sdd/constitution.md` 红线及启用的 `.sdd/baselines/` 规范（如简洁优先、命名清晰、启用的风格与格式化要求）。
+6. **工程宪章与技术基线**：是否遵守 `.sdd/constitution.md` 红线及启用的 `baselines/` 规范（如简洁优先、命名清晰、启用的风格与格式化要求）。
 7. **文档与 Wiki 联动**：接口契约、数据模型、业务规则或环境配置有实质变更时，是否同步了相关文档或需要标记在合入后触发 `wuxi-sdd-wiki` 归并。
 
 ## 工作流程
 
-1. 确认处于目标 worktree（可参考 `sdd-worktree.sh check`），核对 `git diff --stat` 与完整 diff 内容。
+1. 确认处于目标 worktree（可参考 `"$SDD_RESOLVE" worktree check`），核对 `git diff --stat` 与完整 diff 内容。
 2. 对照 `spec.md`、`plan.md` 与 `.sdd/constitution.md` 逐项完成 7 个维度审查。
 3. 按严重度归类问题：
    - **P0（阻塞，必须修复）**：需求遗漏、逻辑错误、并发/数据安全缺陷、越权/硬编码密钥、违规绕过/弱化测试、明显违反宪章红线；
    - **P1（建议修复）**：可读性差、可维护性隐患、边界测试偏薄、文档滞后；
    - **P2（备注/优化建议）**：非阻塞微调建议或后续技术债（记入 `tasks.md` 待处理，不强制本期改）。
-4. 形成明确结论并落盘到 `workitems/{YYYYMMDD}-{feature-slug}/review.md`（按 `.sdd/templates/workitem/review.md`）：
+4. 形成明确结论并落盘到 `workitems/{YYYYMMDD}-{feature-slug}/review.md`（按 `templates/workitem/review.md`）：
    - `approve`：0 个 P0 问题，可进入 `wuxi-sdd-verify` 或合并；
    - `request_changes`：存在 ≥ 1 个 P0 问题，路由回 `wuxi-sdd-implement`（由编码子对话最小 diff 修复后复审）；
    - `comment`：仅在用户要求预审/非门禁审查时使用，不得替代合并前 `approve`。
@@ -60,7 +62,7 @@ metadata:
 
 ## 输出文件
 
-- `workitems/{YYYYMMDD}-{feature-slug}/review.md`（按 `.sdd/templates/workitem/review.md` 填写）
+- `workitems/{YYYYMMDD}-{feature-slug}/review.md`（按 `templates/workitem/review.md` 填写）
 
 ## 通用约束
 

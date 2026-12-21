@@ -3,18 +3,20 @@ name: wuxi-sdd-verify
 description: 对实现结果做证据化验证，输出通过/失败结论与缺口清单，支持浏览器子智能体分离取证，并在合回后衔接 wuxi-sdd-wiki 统一收口。
 license: MIT
 metadata:
-  version: "1.7.0"
+  version: "1.7.1"
   author: harry.ran
   role: 测试工程师
 ---
 
 # SDD Verify Skill
 
+> 在目标工作区根执行 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局或其他安装按同级 `../wuxi-sdd-shared/SKILL.md` 设置入口。下文 `protocol/`、`templates/`、`baselines/` 下的文件用 `"$SDD_RESOLVE" path <资源名>` 定位，当前工作区 `.sdd/` 覆写优先。
+
 当实现完成（且推荐已完成 `wuxi-sdd-review`），需要正式验证每条验收标准时使用本 skill。
 
 ## 角色与会话分工
 
-- **测试工程师**（遵循 `.sdd/protocol/AGENT_ROUTING.md`）：坚持证据优先，对每条验收标准的真实通过状态负责。禁止凭推断得出结论，每项结论必须有可重现的命令或交互证据。
+- **测试工程师**（遵循 `protocol/AGENT_ROUTING.md`）：坚持证据优先，对每条验收标准的真实通过状态负责。禁止凭推断得出结论，每项结论必须有可重现的命令或交互证据。
 - **浏览器点验分离**：涉及 UI/交互/视觉（L3）验收时，按 `.sdd/agent-routing.yaml` 的 `browser` 路由委派专用的**浏览器子对话**操作页面、检查 Console/Network 报错并保存截图到 `evidence/`；**严禁让浏览器子对话顺手修改业务代码**。
 
 ## 输入
@@ -26,11 +28,11 @@ metadata:
 
 ## 工作流程
 
-0. **工作区门禁**：`.sdd/scripts/sdd-worktree.sh check {feature-slug}` 退出码 0，且当前 HEAD 为待验证的最终实现 commit；否则停止（验证必须在实现所在的 worktree 内进行，不得在主检出「顺手验」）。在 `verify.md` 头部记录 worktree / 分支 / HEAD 短哈希。
+0. **工作区门禁**：`"$SDD_RESOLVE" worktree check {feature-slug}` 退出码 0，且当前 HEAD 为待验证的最终实现 commit；否则停止（验证必须在实现所在的 worktree 内进行，不得在主检出「顺手验」）。在 `verify.md` 头部记录 worktree / 分支 / HEAD 短哈希。
 1. 读取 `spec.md`（或 `sketch.md`）中所有 AC 和 SC。
 2. 按计划或草图中的 TEST 与 AC 逐条核对。同一工作区内，最后一次相关代码改动后的有效记录可以直接引用。缺少记录或结果过期时再执行。每次执行在 `verify-log.md` 追加一行，记录 TEST、AC、类型、工作项内唯一的 EVID、时间、命令或操作、实际退出码、结果及附件。重试保留失败记录，分配新的 EVID。
 3. 按变更类型补齐证据：unit / integration / contract / L3 浏览器（委派浏览器子对话）/ screenshot / 性能 / 安全。
-   - 需要本地栈（端口 / 容器 / 数据库）时，先 `sdd-worktree.sh status` 确认没有其他 worktree 正在占用；启动的服务必须由**本 worktree** 构建的产物提供，并写入 `verify.md`「共享资源占用」。
+   - 需要本地栈（端口 / 容器 / 数据库）时，先 `"$SDD_RESOLVE" worktree status` 确认没有其他 worktree 正在占用；启动的服务必须由**本 worktree** 构建的产物提供，并写入 `verify.md`「共享资源占用」。
 4. 若 `.sdd/constitution.md` 启用了特定技术栈基线（如 Java/Spring 的 `spring-code-style`、`spring-javaformat`），核查对应风格/格式化与 UT 覆盖（正常/边界/异常）。
 5. 汇总通过项、失败项、已知缺口及范围外问题（如有），写入 `verify.md` 并同步更新 `meta.yaml`：验证中 `phase: verify, status: in_progress`（分批取证为 `partial`）；`pass` 置 `phase: verify, status: completed`；`conditional_pass` 待签字置 `status: awaiting_approval`（签字后 `completed`）；`fail` 拨回 `phase: implement, status: rework`。
 6. `verify.md` 逐项引用日志中最近一次有效执行的 EVID。未执行的测试标为待验证，证据和退出码留空。输出最终结论（`pass` / `fail` / `conditional_pass`）。
@@ -51,8 +53,8 @@ metadata:
 
 ## 输出文件
 
-- `workitems/{YYYYMMDD}-{feature-slug}/verify.md`（按 `.sdd/templates/workitem/verify.md` 填写）
-- `workitems/{YYYYMMDD}-{feature-slug}/verify-log.md`（按 `.sdd/templates/workitem/verify-log.md` 逐次追加）
+- `workitems/{YYYYMMDD}-{feature-slug}/verify.md`（按 `templates/workitem/verify.md` 填写）
+- `workitems/{YYYYMMDD}-{feature-slug}/verify-log.md`（按 `templates/workitem/verify-log.md` 逐次追加）
 - 按需：`workitems/{YYYYMMDD}-{feature-slug}/evidence/`（截图、日志、输出附件）
 
 ## Commit 与合回策略
@@ -88,10 +90,10 @@ git commit -m "docs(sdd): <feature> 验收记录（PASS，经 fix 后通过）"
 
 ```bash
 # 推荐：使用脚本一键完成合回 base_branch（支持 merge/ff/squash；外部宿主目录默认保留防删崩会话，必要时加 --remove-external）
-.sdd/scripts/sdd-worktree.sh merge <slug> [--rebase] [--strategy merge|ff|squash] [--remove-external]
+"$SDD_RESOLVE" worktree merge <slug> [--rebase] [--strategy merge|ff|squash] [--remove-external]
 
-# 若已在远程通过 PR（含 Squash Merge）合入，清理本地 worktree 与分支：
-.sdd/scripts/sdd-worktree.sh remove <slug> --delete-branch --merged [--remove-external]
+# 远程 PR 合入后先同步本地基线。Squash/Rebase 需从已合入 PR 核实原分支头，无法核实时保留。
+"$SDD_RESOLVE" worktree remove <slug> --delete-branch --merged [--merged-head <PR原始完整提交号>] [--remove-external]
 ```
 
 ### 收尾知识收口（内置衔接 `wuxi-sdd-wiki` `sync` 与本地直达闭环）

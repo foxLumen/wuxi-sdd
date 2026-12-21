@@ -2,7 +2,7 @@
 
 **Feature**: `{feature-slug}`
 **验证日期**: [DATE]
-**Worktree / Branch**: `.worktrees/{feature-slug}` · `feat/{feature-slug}` @ `[HEAD 短哈希]`（`sdd-worktree.sh check` 退出码 0；证据均在此目录产生）
+**Worktree / Branch**: `.worktrees/{feature-slug}` · `feat/{feature-slug}` @ `[HEAD 短哈希]`（`"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree check` 退出码 0；证据均在此目录产生）
 **共享资源占用**: [端口 / 容器 / 数据库由哪个 worktree 的产物提供；无则填 N/A]
 
 ---

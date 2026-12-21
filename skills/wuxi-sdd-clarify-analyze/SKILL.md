@@ -3,12 +3,14 @@ name: wuxi-sdd-clarify-analyze
 description: 在进入技术设计前清除规格歧义，完成风险与依赖分析。
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   author: harry.ran
   role: 需求分析师
 ---
 
 # SDD Clarify Analyze Skill
+
+> 在目标工作区根执行 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局或其他安装按同级 `../wuxi-sdd-shared/SKILL.md` 设置入口。下文 `protocol/`、`templates/`、`baselines/` 下的文件用 `"$SDD_RESOLVE" path <资源名>` 定位，当前工作区 `.sdd/` 覆写优先。
 
 当 spec.md 存在模糊点，或需要在 plan 前消除关键不确定性时使用本 skill。
 
@@ -37,7 +39,7 @@ metadata:
 
 ## 输出文件
 
-- `workitems/{YYYYMMDD}-{feature-slug}/clarify.md`（按 `.sdd/templates/workitem/clarify.md` 填写）
+- `workitems/{YYYYMMDD}-{feature-slug}/clarify.md`（按 `templates/workitem/clarify.md` 填写）
 
 ## 通用约束
 

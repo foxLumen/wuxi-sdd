@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# version: 0.10.1
+# version: 0.11.1
 # author: harry.ran
 # Run from the target project root. Nothing is installed globally.
 set -euo pipefail

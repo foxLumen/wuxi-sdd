@@ -1,8 +1,13 @@
 # SDD 工程护栏（跨 Agent 通用）
 
+> 适用范围：本护栏仅对根目录存在 `.sdd/` 的仓库生效；非 SDD 仓库请忽略本规则。
+
+> 在目标工作区根目录使用 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局安装改用 `export SDD_RESOLVE="$HOME/.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh"`，独立安装用 `export SDD_RESOLVE=.sdd/scripts/sdd-resolve.sh`。其他安装使用当前加载的共享技能入口。用 `"$SDD_RESOLVE" path <资源名>` 定位协议和模板，按文件优先使用项目覆写。
+
 1. **跨 Agent 工作区隔离与兼容性**：
-   - **含 Antigravity 参与的项目**：由于 Antigravity 不支持自定义工作区根路径且无法读取外部自建目录，而 Orca / Codex / Pi / DeepSeek 等均可通过 `git worktree list` 在同一项目下自动读取、展示并协作操作任意已注册的 Git worktree——**严禁**先在主检出执行 `sdd-worktree.sh create <slug>` 抢占分支。应先由 Antigravity 创建工作区，进入后运行 `.sdd/scripts/sdd-worktree.sh adopt <slug> [--name "<显示名>"]` 纳管，其他 Agent 直接共享该 Git worktree 协同。
-   - **非 Antigravity 场景**：各 Agent 原生建区后跑 `adopt <slug>`，或用 `sdd-worktree.sh create <slug> [--dir <自定义路径>]`。
+   - **含 Antigravity 参与的项目**：由于 Antigravity 不支持自定义工作区根路径且无法读取外部自建目录，而 Orca / Codex / Pi / DeepSeek 等均可通过 `git worktree list` 在同一项目下自动读取、展示并协作操作任意已注册的 Git worktree——**严禁**先在主检出执行 `"$SDD_RESOLVE" worktree create <slug>` 抢占分支。应先由 Antigravity 创建工作区，进入后运行 `"$SDD_RESOLVE" worktree adopt <slug> [--name "<显示名>"]`纳管，其他 Agent 直接共享该 Git worktree 协同。
+   - **多目录 Antigravity 会话**：Antigravity 同时打开多个工作区目录时不提供宿主 `New Worktree` 入口。若用户要求新建隔离工作区，必须停下并提示用户切回单仓库打开后再由 Antigravity 创建工作区，**严禁**回退为在主检出执行 `"$SDD_RESOLVE" worktree create` 代替。
+   - **非 Antigravity 场景**：各 Agent 原生建区后跑 `adopt <slug>`，或用 `"$SDD_RESOLVE" worktree create <slug> [--dir <自定义路径>]`。
    - **四元组与厂商中立路径**：`feature_id`、`feature_branch`、`worktree_name`（UI 显示名）与 `worktree`（仓库相对路径 / `@sibling/...` / `@home/...` / `@external/...`）解耦；独立 worktree 下 `isolation_override` 保持 `""`（仅破例在主检出改纯文档/热修时填写）。
    - **外部宿主保护**：所有外部托管工作区（Antigravity / Orca / Codex / Pi / DeepSeek）在 `merge` 时默认不强制删除物理目录，由宿主负责归档清理，避免破坏活动会话句柄。
 

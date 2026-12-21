@@ -3,12 +3,14 @@ name: wuxi-sdd-tasks
 description: 将技术方案分解为可串行/并行执行的任务树，支持单 worktree 轻量并行或多子 worktree 并行调度。
 license: MIT
 metadata:
-  version: "1.4.1"
+  version: "1.4.2"
   author: harry.ran
   role: 技术专家
 ---
 
 # SDD Tasks Skill
+
+> 在目标工作区根执行 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局或其他安装按同级 `../wuxi-sdd-shared/SKILL.md` 设置入口。下文 `protocol/`、`templates/`、`baselines/` 下的文件用 `"$SDD_RESOLVE" path <资源名>` 定位，当前工作区 `.sdd/` 覆写优先。
 
 当 `spec.md` + `plan.md` 已就绪，需要拆成 AI 或开发者可逐项执行的小任务时使用本 skill。
 
@@ -24,15 +26,15 @@ metadata:
 
 ## 工作流程
 
-1. 读取 `.sdd/templates/workitem/tasks.md`。
+1. 读取 `templates/workitem/tasks.md`。
 2. 按用户故事分组，保持每个故事可独立实现和测试。
 3. 按依赖顺序组织任务阶段：
-   - **Phase 0 Workspace**：`sdd-worktree.sh create` / `adopt` / `check`，`meta.yaml` 四元组字段（串行，阻塞一切代码改动；模板已内置 T-000/T-001）
+   - **Phase 0 Workspace**：`"$SDD_RESOLVE" worktree create` / `adopt` / `check`，`meta.yaml` 四元组字段（串行，阻塞一切代码改动；模板已内置 T-000/T-001）
    - **Phase 1 Setup**：项目初始化、目录、依赖、配置（串行）
    - **Phase 2 Foundational**：所有故事前置基础设施（串行，阻塞后续所有 Phase）
    - **Phase 3+ User Stories**：按用户故事分组（Phase 间可并行，前提是无文件冲突）
    - **Phase N Polish & Review**：文档/回归整理、独立代码审查 `wuxi-sdd-review`（串行）
-   - **Phase N+1 Merge & Cleanup**：使用 `sdd-worktree.sh merge {slug}` 合回 `meta.yaml.base_branch`，核实合入结果及工作区的清理或保留原因（串行，verify 通过后）
+   - **Phase N+1 Merge & Cleanup**：使用 `"$SDD_RESOLVE" worktree merge {slug}` 合回 `meta.yaml.base_branch`，核实合入结果及工作区的清理或保留原因（串行，verify 通过后）
 4. 标记可并行任务 `[P]`（不同文件、无直接依赖的任务）。
 5. 每个任务必须包含具体文件路径或明确修改目标，避免「实现业务逻辑」类粗粒度描述。
 6. 每个关键任务（特别是 User Story 实现）须有测试任务（TDD：测试任务先于实现任务）。
@@ -50,10 +52,10 @@ metadata:
 - 检查所有待并行任务的目标文件列表，若两个任务操作同一文件则不可并行，退为串行。
 - 只读操作（读配置、读模型）不产生冲突，不影响并行判断。
 
-**子智能体隔离策略（遵循 `.sdd/protocol/AGENT_ROUTING.md` 与 `WORKSPACE_ISOLATION.md`）：**
-- 为每个可独立执行的 User Story Phase 生成子智能体提示词（使用 `.sdd/templates/workitem/subagent-prompt.md`）。
+**子智能体隔离策略（遵循 `protocol/AGENT_ROUTING.md` 与 `WORKSPACE_ISOLATION.md`）：**
+- 为每个可独立执行的 User Story Phase 生成子智能体提示词（使用 `templates/workitem/subagent-prompt.md`）。保留可执行的工作区检查命令，按目标安装方式说明如何设置 `SDD_RESOLVE`，勿把主机绝对路径写入产物。
 - **轻量并行（共享 feature worktree）**：仅当目标文件严格无交集且无需并行改同一构建产物时可用；子智能体**禁止直接修改 `tasks.md`/`meta.yaml`**，**禁止执行任何 `git` 写操作**，由主对话统一汇总更新并提交。
-- **重型并行（推荐：独立子 worktree）**：若各 User Story 需要独立构建/测试或分步提交，从 `feat/{feature-slug}` 切出子 worktree（`sdd-worktree.sh create {slug}-pN --base feat/{feature-slug}`），完成后再 `merge` 回 `feat/{feature-slug}`。
+- **重型并行（推荐：独立子 worktree）**：若各 User Story 需要独立构建/测试或分步提交，从 `feat/{feature-slug}` 切出子 worktree（`"$SDD_RESOLVE" worktree create {slug}-pN --base feat/{feature-slug}`），完成后再 `merge` 回 `feat/{feature-slug}`。
 
 ## 质量门禁
 
@@ -65,7 +67,7 @@ metadata:
 
 ## 输出文件
 
-- `workitems/{YYYYMMDD}-{feature-slug}/tasks.md`（按 `.sdd/templates/workitem/tasks.md` 填写）
+- `workitems/{YYYYMMDD}-{feature-slug}/tasks.md`（按 `templates/workitem/tasks.md` 填写）
 - 可选：`workitems/{YYYYMMDD}-{feature-slug}/subagent-prompts/phase-N.md`（复杂 feature 并行执行时）
 
 ## 通用约束

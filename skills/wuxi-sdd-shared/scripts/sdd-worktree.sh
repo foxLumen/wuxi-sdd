@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# version: 0.10.1
+# version: 1.0.1
 # author: harry.ran
+# plugin-version: 0.11.1
 # SDD 工作区隔离助手：每个 workitem = 一个 feature 分支 + 一个独立 git worktree。
 # 兼容多 Agent（Antigravity / Orca / Codex / Pi / DeepSeek / Cursor / Claude）工作区与四元组解耦。
 #
-# 用法：
-#   .sdd/scripts/sdd-worktree.sh create <slug> [--base <branch>] [--branch <name>] [--dir <root-dir>] [--name <workspace-name>] [--no-sync]
-#   .sdd/scripts/sdd-worktree.sh adopt  <slug> [--name <workspace-name>] [--base <branch>] [--branch <name>] [--no-sync]
-#   .sdd/scripts/sdd-worktree.sh check  [<slug>]          # 当前目录是否为合法隔离工作区（exit 0/1）
-#   .sdd/scripts/sdd-worktree.sh status                    # 全部 worktree / 名称 / 分支 / 脏文件 / 关联 workitem [phase:status]
-#   .sdd/scripts/sdd-worktree.sh base                      # 检查工作区目录并输出实际基线
-#   .sdd/scripts/sdd-worktree.sh sync   [<slug>]          # 同步 .sdd/worktree.conf 声明的未跟踪本地文件
-#   .sdd/scripts/sdd-worktree.sh rebase <slug> [--onto <new-base>]  # 变基到 base_branch 或重挂上游分支
-#   .sdd/scripts/sdd-worktree.sh merge  <slug> [--strategy merge|ff|squash] [--rebase] [--keep-worktree] [--remove-external] [--message <msg>]
-#   .sdd/scripts/sdd-worktree.sh remove <slug> [--force] [--delete-branch] [--merged] [--remove-external]
-#   .sdd/scripts/sdd-worktree.sh prune                     # 清理已删除目录的 worktree 记录 + 孤儿目录提示
+# 用法（可直接从 wuxi-sdd-shared/scripts/ 或项目 .sdd/scripts/ 调用）：
+#   sdd-worktree.sh create <slug> [--base <branch>] [--branch <name>] [--dir <root-dir>] [--name <workspace-name>] [--no-sync] [--allow-in-antigravity]
+#   sdd-worktree.sh adopt  <slug> [--name <workspace-name>] [--base <branch>] [--branch <name>] [--no-sync]
+#   sdd-worktree.sh check  [<slug>]          # 当前目录是否为合法隔离工作区（exit 0/1）
+#   sdd-worktree.sh status                    # 全部 worktree / 名称 / 分支 / 脏文件 / 关联 workitem [phase:status]
+#   sdd-worktree.sh base                      # 检查工作区目录并输出实际基线
+#   sdd-worktree.sh sync   [<slug>]          # 同步 .sdd/worktree.conf 声明的未跟踪本地文件
+#   sdd-worktree.sh rebase <slug> [--onto <new-base>]  # 变基到 base_branch 或重挂上游分支
+#   sdd-worktree.sh merge  <slug> [--strategy merge|ff|squash] [--rebase] [--keep-worktree] [--remove-external] [--message <msg>]
+#   sdd-worktree.sh remove <slug> [--force] [--delete-branch [--merged [--merged-head <完整提交号>]]] [--remove-external]
+#     --merged 不跳过合入校验；远程 squash/rebase 须从已合入 PR 独立核对原 head，不能用本地 HEAD 代填。
+#   sdd-worktree.sh prune                     # 清理已删除目录的 worktree 记录 + 孤儿目录提示
 #
 # 约定（可在 .sdd/worktree.conf 覆盖）：
 #   SDD_WORKTREE_DIR=.worktrees        worktree 根目录（相对主检出根，或 @sibling/... / @home/...；仓库内须在 .gitignore）
@@ -27,9 +29,11 @@
 # 路径编码（厂商中立、零用户名泄漏）：
 #   仓库内相对路径（.worktrees/<slug>）| @sibling/<rel> | @home/<rel> | @external/<basename>
 # 例外放行（仅主检出纯文档/流程类改动）：SDD_ALLOW_MAIN=1 或 meta.yaml 写 isolation_override: "<原因>"。
-# 协议见 .sdd/protocol/WORKSPACE_ISOLATION.md。项目无关；项目相关配置只在 .sdd/worktree.conf。
+# 协议见 wuxi-sdd-shared/protocol/WORKSPACE_ISOLATION.md。项目无关；项目相关配置只在 .sdd/worktree.conf。
 # 兼容 macOS 自带 bash 3.2：不用关联数组 / mapfile。
 set -euo pipefail
+# 本地 git replace 可以改写祖先关系，合入和清理必须基于实际提交图。
+export GIT_NO_REPLACE_OBJECTS=1
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -50,6 +54,14 @@ MAIN_ROOT="$(main_root)"
 [ -n "$MAIN_ROOT" ] || die "当前目录不在 git 仓库内"
 MAIN_ROOT="$(cd "$MAIN_ROOT" && pwd -P)"
 MAIN_PARENT="$(dirname "$MAIN_ROOT")"
+SELF_REAL="$(cd "$SELF" && pwd -P)"
+if [ -n "${SDD_RESOLVE:-}" ]; then
+  CMD_HINT='"$SDD_RESOLVE" worktree'
+elif [ "${SELF_REAL#"$MAIN_ROOT"/}" != "$SELF_REAL" ]; then
+  CMD_HINT="${SELF_REAL#"$MAIN_ROOT"/}/sdd-worktree.sh"
+else
+  CMD_HINT="sdd-worktree.sh"
+fi
 
 # ---------- 厂商中立双向路径编解码 ----------
 encode_wt_path() { # <abs_path>
@@ -228,6 +240,34 @@ is_external_wt() { # <abs_path>
   return 0
 }
 
+# 判定当前 shell 是否运行在 Antigravity 宿主会话内
+in_antigravity_host() {
+  [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ] || [ -n "${ANTIGRAVITY_LS_ADDRESS:-}" ] || [ -n "${ANTIGRAVITY_PROJECT_ID:-}" ]
+}
+
+# 移除 worktree 后，若仓库内 worktree 根目录（如 .worktrees）已为空则一并清理
+cleanup_empty_wt_root() { # [<removed_wt_path>]
+  local p="${1:-}"
+  [ -n "$WT_ROOT" ] && [ -d "$WT_ROOT" ] || return 0
+  is_inside_main "$WT_ROOT" || return 0
+  if [ -z "$p" ] || [ "${p#"$WT_ROOT"/}" != "$p" ]; then
+    rmdir "$WT_ROOT" 2>/dev/null || true
+  fi
+}
+
+# 只认本地分支；同名标签、远端跟踪分支和 meta.yaml 中的文本都不是合入证明。
+branch_tip() {
+  git -C "$MAIN_ROOT" show-ref --verify --hash "refs/heads/$1" 2>/dev/null
+}
+
+# 共同祖先曾作为合并提交的非首父节点时，能区分新切出的工作区和实际合入过的分支。
+was_merged_parent() { # <common-sha> <base-sha>
+  git -C "$MAIN_ROOT" rev-list --merges --parents "$1..$2" | awk -v tgt="$1" '
+    { for (i = 3; i <= NF; i++) if ($i == tgt) found = 1 }
+    END { exit (found ? 0 : 1) }
+  '
+}
+
 is_protected() {
   local b="$1" p
   for p in $SDD_PROTECTED_BRANCHES "$SDD_BASE_BRANCH"; do
@@ -236,10 +276,12 @@ is_protected() {
   return 1
 }
 
-# Git 默认忽略的本地文件也可能承载用户数据。无法读取清单时同样保留工作区。
+# 忽略文件、assume-unchanged 或 skip-worktree 都可能隐藏本地改动。清单不可读也保留工作区。
 has_local_files() {
   local entries
   entries="$(git -C "$1" ls-files --others --ignored --exclude-standard --directory)" || return 0
+  [ -z "$entries" ] || return 0
+  entries="$(git -C "$1" ls-files -v | LC_ALL=C awk '/^[a-zS] / {found=1} END {if (found) print 1}')" || return 0
   [ -n "$entries" ]
 }
 
@@ -253,6 +295,23 @@ is_legacy_managed_override() { # <override_value>
 meta_field() { # <meta.yaml> <key>
   [ -f "$1" ] || return 0
   sed -n "s/^$2:[[:space:]]*\"\{0,1\}\([^\"#]*\)\"\{0,1\}.*/\1/p" "$1" | head -1 | sed 's/[[:space:]]*$//'
+}
+
+# 主检出可含已过时的收口记录。两端对绑定关系有分歧时，不推断清理目标。
+cleanup_base() { # <branch> <workitem> <main-workitem>
+  local branch="$1" wi feature base="" candidate
+  for wi in "$2" "$3"; do
+    [ -n "$wi" ] || continue
+    feature="$(meta_field "$wi/meta.yaml" feature_branch)" || return 1
+    [ -z "$feature" ] || [ "$feature" = "$branch" ] || return 1
+    candidate="$(meta_field "$wi/meta.yaml" base_branch)" || return 1
+    [ -n "$candidate" ] || continue
+    [ -z "$base" ] || [ "$base" = "$candidate" ] || return 1
+    base="$candidate"
+  done
+  base="${base:-$SDD_BASE_BRANCH}"
+  [ "$base" != "$branch" ] && git check-ref-format "refs/heads/$base" || return 1
+  printf '%s\n' "$base"
 }
 
 # 精确匹配 workitems/{YYYYMMDD}-{slug} 或 workitems/FEAT-{YYYYMMDD}-{slug}，避免 auth 误匹配 user-auth
@@ -430,7 +489,7 @@ do_sync() {
 
 # ---------- create ----------
 cmd_create() {
-  local slug="" base="" branch="" custom_dir="" ws_name="" do_sync_flag=1 base_explicit=0
+  local slug="" base="" branch="" custom_dir="" ws_name="" do_sync_flag=1 base_explicit=0 allow_ag=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --base)   base="$2"; base_explicit=1; shift 2 ;;
@@ -439,11 +498,19 @@ cmd_create() {
                 custom_dir="$2"; shift 2 ;;
       --name)   ws_name="$2"; shift 2 ;;
       --no-sync) do_sync_flag=0; shift ;;
+      --allow-in-antigravity) allow_ag=1; shift ;;
       -*) die "未知选项 $1" ;;
       *) [ -z "$slug" ] && slug="$1" || die "多余参数 $1"; shift ;;
     esac
   done
-  [ -n "$slug" ] || die "用法: create <slug> [--base <branch>] [--branch <name>] [--dir <root-dir>] [--name <workspace-name>] [--no-sync]"
+  [ -n "$slug" ] || die "用法: create <slug> [--base <branch>] [--branch <name>] [--dir <root-dir>] [--name <workspace-name>] [--no-sync] [--allow-in-antigravity]"
+  if in_antigravity_host && [ "$allow_ag" = 0 ] && [ "${SDD_ALLOW_CREATE_IN_ANTIGRAVITY:-0}" != 1 ]; then
+    log "ERROR: 检测到当前处于 Antigravity 宿主会话，禁止直接运行 sdd-worktree.sh create（CLI 自建目录不会被 Antigravity 侧栏识别）"
+    hint "单仓库项目：请在 Antigravity 侧栏点击「New Worktree」创建工作区，进入后运行 ${CMD_HINT} adopt $slug"
+    hint "多目录会话：Antigravity 多目录会话不支持宿主创建 worktree，请先切回单仓库打开再建 worktree"
+    hint "确需 CLI 自建（如无界面自动化/CI）：追加 --allow-in-antigravity 或设置 SDD_ALLOW_CREATE_IN_ANTIGRAVITY=1"
+    exit 1
+  fi
   valid_slug "$slug"
   base="${base:-$SDD_BASE_BRANCH}"
   branch="${branch:-$SDD_BRANCH_PREFIX/$slug}"
@@ -606,8 +673,8 @@ cmd_check() {
         log "FAIL: 位于主检出目录（历史值 isolation_override=${m_override} 不得放行主检出，请切回独立 worktree 并更新 worktree 路径）"
       else
         log "FAIL: 位于主检出目录，SDD 实现/验证必须在独立 worktree 内进行"
-        hint "CLI 创建：.sdd/scripts/sdd-worktree.sh create <slug>"
-        hint "宿主托管：由 Antigravity / Orca / Codex 等创建 worktree 后在其中运行 .sdd/scripts/sdd-worktree.sh adopt <slug>"
+        hint "CLI 创建：${CMD_HINT} create <slug>"
+        hint "宿主托管：由 Antigravity / Orca / Codex 等创建 worktree 后在其中运行 ${CMD_HINT} adopt <slug>"
       fi
       fail=1
     fi
@@ -672,10 +739,33 @@ cmd_check() {
 }
 
 # ---------- status ----------
+merge_status() { # <branch> <workitem> <main-workitem>
+  local branch="$1" wi="$2" wi_main="$3" base tip target common recorded=0
+  if [ -n "$wi_main" ] && { [ "$(meta_field "$wi_main/meta.yaml" phase)" = closeout ] ||
+       [ -n "$(meta_field "$wi_main/meta.yaml" merged_into)" ]; }; then
+    recorded=1
+  fi
+  if [ -n "$branch" ] && [ "$branch" != "(detached)" ] && ! is_protected "$branch" &&
+     base="$(cleanup_base "$branch" "$wi" "$wi_main")" &&
+     tip="$(branch_tip "$branch")" && target="$(branch_tip "$base")" &&
+     common="$(git -C "$MAIN_ROOT" merge-base "$tip" "$target")"; then
+    if [ "$common" = "$tip" ]; then
+      if [ "$recorded" = 1 ] || was_merged_parent "$tip" "$target"; then
+        echo confirmed
+        return
+      fi
+    elif was_merged_parent "$common" "$target"; then
+      echo advanced
+      return
+    fi
+  fi
+  if [ "$recorded" = 1 ]; then echo pending; fi
+}
+
 print_status_row() { # <path> <branch>
-  local path="$1" branch="$2" dirty wi="" enc wname wi_label mp ms
+  local path="$1" branch="$2" dirty wi="" wi_main="" wi_use="" enc wname wi_label mp ms state note=""
   [ -n "$path" ] || return 0
-  dirty="$(git -C "$path" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+  dirty="$(git -C "$path" status --porcelain --untracked-files=normal --ignore-submodules=none 2>/dev/null | wc -l | tr -d ' ')" || dirty="?"
   if [ "$path" = "$MAIN_ROOT" ]; then
     enc="."
     wname="(primary)"
@@ -684,21 +774,46 @@ print_status_row() { # <path> <branch>
     enc="$(encode_wt_path "$path")"
     wi="$(workitem_by_rel "$path" "$path")"
     [ -n "$wi" ] || wi="$(workitem_by_branch "$branch" "$path")"
-    [ -n "$wi" ] || wi="$(workitem_by_rel "$path" "$MAIN_ROOT")"
-    [ -n "$wi" ] || wi="$(workitem_by_branch "$branch" "$MAIN_ROOT")"
-    if [ -n "$wi" ]; then
-      wname="$(meta_field "$wi/meta.yaml" worktree_name)"
+    wi_main="$(workitem_by_rel "$path" "$MAIN_ROOT")"
+    [ -n "$wi_main" ] || wi_main="$(workitem_by_branch "$branch" "$MAIN_ROOT")"
+
+    state="$(merge_status "$branch" "$wi" "$wi_main")"
+    if [ "$state" = confirmed ] && [ -n "$wi_main" ]; then
+      wi_use="$wi_main"
+    elif [ -n "$wi" ]; then
+      wi_use="$wi"
+    else
+      wi_use="$wi_main"
+    fi
+
+    if [ -n "$wi_use" ]; then
+      wname="$(meta_field "$wi_use/meta.yaml" worktree_name)"
       [ -n "$wname" ] || wname="$(basename "$path")"
-      mp="$(meta_field "$wi/meta.yaml" phase)"
-      ms="$(meta_field "$wi/meta.yaml" status)"
+      mp="$(meta_field "$wi_use/meta.yaml" phase)"
+      ms="$(meta_field "$wi_use/meta.yaml" status)"
       if [ -n "$mp" ]; then
-        wi_label="$(basename "$wi") [${mp}:${ms:--}]"
+        wi_label="$(basename "$wi_use") [${mp}:${ms:--}]"
       else
-        wi_label="$(basename "$wi")"
+        wi_label="$(basename "$wi_use")"
       fi
     else
       wname="$(basename "$path")"
       wi_label="-"
+    fi
+
+    case "$state" in
+      pending)  note="已记录合入，待核对，保留工作区" ;;
+      advanced) note="合入后存在新增提交，保留工作区" ;;
+      confirmed)
+        if [ "$dirty" != 0 ] || has_local_files "$path"; then
+          note="已合入，本地文件待核对，保留工作区"
+        else
+          note="已合入，可清理"
+        fi ;;
+    esac
+    if [ -n "$note" ]; then
+      [ "$wi_label" != "-" ] || wi_label=""
+      wi_label="${wi_label}（${note}）"
     fi
   fi
   printf '%-58s %-18s %-24s %5s  %s\n' "$enc" "$wname" "$branch" "$dirty" "$wi_label"
@@ -773,6 +888,39 @@ cmd_rebase() {
   fi
 }
 
+# ---------- 合入与清理共用检查 ----------
+worktree_clean() {
+  local changes
+  changes="$(git -C "$1" status --porcelain --untracked-files=normal --ignore-submodules=none)" || return 1
+  [ -z "$changes" ]
+}
+
+# 从核验到清理期间，其他 Agent 可能继续提交。移除目录前重查，删除分支时原子比对两端。
+remove_verified_worktree() { # <path> <branch> <tip> <base> <target> <force>
+  local path="$1" branch="$2" tip="$3" base="$4" target="$5" force="$6" other
+  is_protected "$branch" && die "不能清理受保护分支"
+  [ "$(git -C "$path" symbolic-ref --quiet HEAD)" = "refs/heads/$branch" ] &&
+    [ "$(branch_tip "$branch")" = "$tip" ] && [ "$(branch_tip "$base")" = "$target" ] ||
+    die "工作区或分支已变化，保留工作区和分支，请重新核对"
+  if [ "$force" = 1 ]; then
+    git -C "$MAIN_ROOT" worktree remove --force "$path"
+  else
+    git -C "$MAIN_ROOT" worktree remove "$path"
+  fi
+  cleanup_empty_wt_root "$path"
+  other="$(worktree_for_branch "$branch")"
+  [ -z "$other" ] || die "分支已在其他工作区签出，保留分支 $branch"
+  git -C "$MAIN_ROOT" update-ref --no-deref --stdin <<EOF || die "分支在清理期间已变化，保留分支 $branch"
+verify refs/heads/$base $target
+delete refs/heads/$branch $tip
+EOF
+  # update-ref 不像 git branch -d 那样清理本地 upstream 配置。
+  if ! branch_tip "$branch" >/dev/null; then
+    git -C "$MAIN_ROOT" config --local --remove-section "branch.$branch" 2>/dev/null || true
+  fi
+  log "✓ 已移除 worktree 并删除分支 ${branch}（合入 ${base}）"
+}
+
 # ---------- merge ----------
 cmd_merge() {
   local slug="" strategy="merge" do_rebase=0 keep_wt=0 rm_ext=0 message=""
@@ -794,123 +942,149 @@ cmd_merge() {
   path="$(resolve_worktree_path "$slug" || true)"
   [ -n "$path" ] && [ -d "$path" ] || die "未找到 ${slug} 对应的 worktree（请核对 meta.yaml 或执行 status 查看）"
   enc="$(encode_wt_path "$path")"
-  [ -z "$(git -C "$path" status --porcelain)" ] || die "feature worktree（${enc}）有未提交改动，先提交再合并"
+  worktree_clean "$path" || die "feature worktree（${enc}）有未提交改动，先提交再合并"
 
   branch="$(git -C "$path" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
   [ -n "$branch" ] || die "feature worktree 处于 detached HEAD，无法合并"
-  wi="$(workitem_dir_for "$slug" "$path")"; [ -n "$wi" ] || wi="$(workitem_dir_for "$slug" "$MAIN_ROOT")"
-  base="$(meta_field "${wi:+$wi/meta.yaml}" base_branch)"; base="${base:-$SDD_BASE_BRANCH}"
+  is_protected "$branch" && die "不能对受保护分支执行此操作"
+  wi="$(workitem_dir_for "$slug" "$path")"
+  base="$(cleanup_base "$branch" "$wi" "$(workitem_dir_for "$slug" "$MAIN_ROOT")")" ||
+    die "无法确认工作项绑定的功能分支或基线分支"
   valid_branch "$base"
-  [ "$base" != "$branch" ] || die "基线不能与功能分支相同"
-  git -C "$MAIN_ROOT" rev-parse --verify --quiet "$base^{commit}" >/dev/null || die "目标基线分支不存在：$base"
+  branch_tip "$base" >/dev/null || die "目标基线分支不存在：$base"
 
   if [ "$do_rebase" = 1 ]; then
     log "合前变基：$branch -> $base ..."
-    git -C "$path" rebase "$base" || die "rebase 冲突，请在 ${enc} 解决并重测后再执行 merge"
+    git -C "$path" rebase "refs/heads/$base" || die "rebase 冲突，请在 ${enc} 解决并重测后再执行 merge"
   fi
 
   # 定位承载目标分支 base 的检出目录（优先复用已签出 base 的 worktree，否则用干净主检出）
   target_wt="$(worktree_for_branch "$base" || true)"
   if [ -z "$target_wt" ]; then
-    [ -z "$(git -C "$MAIN_ROOT" status --porcelain)" ] || die "主检出有未提交改动，无法切到 $base 执行合并"
+    worktree_clean "$MAIN_ROOT" || die "主检出有未提交改动，无法切到 $base 执行合并"
     prev_branch="$(git -C "$MAIN_ROOT" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
     git -C "$MAIN_ROOT" checkout "$base" >/dev/null
     target_wt="$MAIN_ROOT"
   else
-    [ -z "$(git -C "$target_wt" status --porcelain)" ] || die "目标分支 ${base} 所在工作区（$(encode_wt_path "$target_wt")）有未提交改动，先清理再合并"
+    worktree_clean "$target_wt" || die "目标分支 ${base} 所在工作区（$(encode_wt_path "$target_wt")）有未提交改动，先清理再合并"
   fi
 
   local merge_msg="${message:-merge(sdd): 合并 ${branch} 到 ${base}}"
+  local tip before target squash_tree=""
+  [ "$(git -C "$target_wt" symbolic-ref --quiet HEAD)" = "refs/heads/$base" ] || die "目标工作区已切换分支"
+  tip="$(branch_tip "$branch")" || die "无法读取分支 $branch"
+  before="$(branch_tip "$base")" || die "无法读取分支 $base"
   log "正在以 ${strategy} 策略将 ${branch} 合入 ${base} ..."
   case "$strategy" in
     ff)
-      git -C "$target_wt" merge --ff-only "$branch" || die "无法 fast-forward，请先执行 rebase $slug 再 merge"
+      git -C "$target_wt" merge --ff-only "$tip" || die "无法 fast-forward，请先执行 rebase $slug 再 merge"
       ;;
     merge)
-      git -C "$target_wt" merge --no-ff "$branch" -m "$merge_msg" || die "合并冲突，请在 $(encode_wt_path "$target_wt") 解决冲突后完成提交，再用 remove $slug --delete-branch 清理"
+      git -C "$target_wt" merge --no-ff "$tip" -m "$merge_msg" || die "合并冲突，请在 $(encode_wt_path "$target_wt") 解决冲突后完成提交，再用 remove $slug --delete-branch 清理"
       ;;
     squash)
-      git -C "$target_wt" merge --squash "$branch" || die "squash 合并冲突，请在 $(encode_wt_path "$target_wt") 解决后提交，再用 remove $slug --delete-branch --merged 清理"
-      if [ -z "$(git -C "$target_wt" diff --cached --name-only)" ]; then
+      git -C "$target_wt" merge --squash "$tip" || die "squash 合并冲突，请在 $(encode_wt_path "$target_wt") 解决后提交，保留原工作区核对合入内容"
+      if git -C "$target_wt" diff --cached --quiet; then
         log "WARN: $branch 相对 $base 无净增量变更，跳过 squash commit"
       else
+        squash_tree="$(git -C "$target_wt" write-tree)"
         git -C "$target_wt" commit -m "$merge_msg" >/dev/null
       fi
       ;;
   esac
 
-  local merged_sha
-  merged_sha="$(git -C "$target_wt" rev-parse --short HEAD)"
-  log "✓ 已合入 ${base} @ ${merged_sha}（strategy=${strategy}）"
+  target="$(branch_tip "$base")" || die "无法读取合入后的基线 $base"
 
   if [ -n "$prev_branch" ] && [ "$prev_branch" != "$base" ]; then
     git -C "$MAIN_ROOT" checkout "$prev_branch" >/dev/null || true
   fi
 
+  if ! git -C "$MAIN_ROOT" merge-base --is-ancestor "$tip" "$target"; then
+    [ -n "$squash_tree" ] && [ "$(git -C "$MAIN_ROOT" rev-parse "$target^")" = "$before" ] &&
+      [ "$(git -C "$MAIN_ROOT" rev-parse "$target^{tree}")" = "$squash_tree" ] ||
+      die "无法确认本次合入，保留工作区和分支，请核对 $base"
+  fi
+  log "✓ 已合入 ${base} @ ${target:0:12}（strategy=${strategy}，原 head=${tip}）"
   if [ "$keep_wt" = 1 ]; then
-    log "保留 worktree（--keep-worktree）；后续请执行 remove $slug --delete-branch --merged 清理"
+    log "保留 worktree（--keep-worktree）"
+  elif ! worktree_clean "$path" || [ "$(branch_tip "$branch")" != "$tip" ]; then
+    log "工作区或分支在合入期间有变化，保留工作区和分支"
   elif has_local_files "$path"; then
-    log "工作区存在被 Git 忽略的本地文件，已保留工作区和分支，请先核对。"
+    log "工作区含 Git 忽略文件或跳过变更检查的文件，已保留工作区和分支，请先核对。"
   elif is_external_wt "$path" && [ "$rm_ext" = 0 ]; then
     log "保留外部宿主托管工作区（${enc}），避免破坏 Antigravity / Orca / Codex / Pi 等活动会话句柄。"
-    hint "建议在对应宿主中归档/删除该工作区，或在切回主检出后执行：.sdd/scripts/sdd-worktree.sh remove $slug --remove-external --delete-branch --merged"
+    hint "请先核对分支与本地文件，再在对应宿主中归档或用 remove $slug --remove-external --delete-branch 清理"
   else
-    git -C "$MAIN_ROOT" worktree remove "$path"
-    git -C "$MAIN_ROOT" branch -D "$branch" >/dev/null
-    log "✓ 已清理 worktree（${enc}）并删除分支 ${branch}"
+    remove_verified_worktree "$path" "$branch" "$tip" "$base" "$target" 0
   fi
 }
 
 # ---------- remove ----------
 cmd_remove() {
-  local slug="" force=0 delbr=0 merged_override=0 rm_ext=0
+  local slug="" force=0 delbr=0 merged=0 merged_head="" rm_ext=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --force) force=1; shift ;;
       --delete-branch) delbr=1; shift ;;
-      --merged) merged_override=1; shift ;;
+      --merged) merged=1; shift ;;
+      --merged-head)
+        [ -n "${2:-}" ] && [ -z "$merged_head" ] || die "--merged-head 需要一个完整的原始提交号"
+        merged_head="$2"; shift 2 ;;
       --remove-external) rm_ext=1; shift ;;
       -*) die "未知选项 $1" ;;
       *) [ -z "$slug" ] && slug="$1" || die "多余参数 $1"; shift ;;
     esac
   done
-  [ -n "$slug" ] || die "用法: remove <slug> [--force] [--delete-branch] [--merged] [--remove-external]"
-  local path branch base wi enc
+  [ -n "$slug" ] || die "用法: remove <slug> [--force] [--delete-branch [--merged [--merged-head <完整提交号>]]] [--remove-external]"
+  [ -z "$merged_head" ] || [ "$merged" = 1 ] || die "--merged-head 需配合 --merged 使用"
+  [ "$merged" = 0 ] || [ "$delbr" = 1 ] || die "--merged 需配合 --delete-branch 使用"
+  local path branch base wi enc tip target rc common
   path="$(resolve_worktree_path "$slug" || true)"
   [ -n "$path" ] && [ -d "$path" ] || die "未找到 ${slug} 对应的 worktree（请核对 meta.yaml 或执行 status 查看）"
   enc="$(encode_wt_path "$path")"
   if is_external_wt "$path" && [ "$rm_ext" = 0 ]; then
     die "${enc} 为外部 Agent 托管工作区，建议在对应宿主（Antigravity / Orca / Codex 等）中移除，或显式加 --remove-external"
   fi
-  branch="$(git -C "$path" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
-  wi="$(workitem_dir_for "$slug" "$path")"; [ -n "$wi" ] || wi="$(workitem_dir_for "$slug" "$MAIN_ROOT")"
-  base="$(meta_field "${wi:+$wi/meta.yaml}" base_branch)"; base="${base:-$SDD_BASE_BRANCH}"
-  valid_branch "$base"
-  [ "$base" != "$branch" ] || die "基线不能与功能分支相同"
-  if [ "$force" = 0 ] && [ -n "$(git -C "$path" status --porcelain)" ]; then
+  branch="$(git -C "$path" symbolic-ref --quiet --short HEAD)" || die "无法确认功能分支"
+  is_protected "$branch" && die "不能对受保护分支执行此操作"
+  if [ "$force" = 0 ] && ! worktree_clean "$path"; then
     die "worktree（${enc}）有未提交改动，先提交或加 --force"
   fi
   if [ "$force" = 0 ] && has_local_files "$path"; then
-    die "工作区含 Git 忽略文件，请先核对并备份"
+    die "工作区含 Git 忽略文件或跳过变更检查的文件，请先核对并备份"
   fi
-  if [ "$force" = 1 ]; then git -C "$MAIN_ROOT" worktree remove --force "$path"; else git -C "$MAIN_ROOT" worktree remove "$path"; fi
-  log "✓ 已移除 worktree ${enc}"
-  if [ "$delbr" = 1 ] && [ -n "$branch" ]; then
-    if [ "$merged_override" = 1 ]; then
-      git -C "$MAIN_ROOT" branch -D "$branch" >/dev/null
-      log "✓ 已删除分支 ${branch}（--merged 确认已通过 PR/squash 合入 ${base}）"
-    elif git -C "$MAIN_ROOT" merge-base --is-ancestor "$branch" "$base" 2>/dev/null; then
-      git -C "$MAIN_ROOT" branch -D "$branch" >/dev/null
-      log "✓ 已删除分支 ${branch}（已合入 ${base}）"
-    else
-      log "WARN: 分支 $branch 未在本地提交树中合入 ${base}（若已在远程 Squash Merge，请用 git branch -D $branch 或下次加 --merged）"
+  if [ "$delbr" = 0 ]; then
+    if [ "$force" = 1 ]; then git -C "$MAIN_ROOT" worktree remove --force "$path"; else git -C "$MAIN_ROOT" worktree remove "$path"; fi
+    cleanup_empty_wt_root "$path"
+    log "✓ 已移除 worktree ${enc}，保留分支 $branch"
+    return
+  fi
+  wi="$(workitem_dir_for "$slug" "$path")"
+  base="$(cleanup_base "$branch" "$wi" "$(workitem_dir_for "$slug" "$MAIN_ROOT")")" ||
+    die "无法确认工作项绑定的功能分支或基线分支，保留工作区和分支"
+  valid_branch "$base"
+  tip="$(branch_tip "$branch")" || die "无法确认分支 ${branch}，保留工作区和分支"
+  target="$(branch_tip "$base")" || die "未找到本地基线 ${base}，保留工作区和分支"
+  [ -z "$merged_head" ] || [ "$merged_head" = "$tip" ] || die "当前分支与已合入的完整提交号不符，保留工作区和分支"
+  rc=0
+  git -C "$MAIN_ROOT" merge-base --is-ancestor "$tip" "$target" || rc=$?
+  if [ "$rc" != 0 ]; then
+    [ "$rc" = 1 ] && common="$(git -C "$MAIN_ROOT" merge-base "$tip" "$target")" ||
+      die "无法核实两端提交历史，保留工作区和分支"
+    if was_merged_parent "$common" "$target"; then
+      die "合入后存在新增提交，保留工作区和分支"
     fi
+    [ -n "$merged_head" ] ||
+      die "无法确认当前分支已合入 ${base}，保留工作区和分支。远程 squash/rebase 请先核对 PR 的原始 head，再配合 --merged --merged-head <完整提交号>。"
+    log "按已核对的原始 head 确认 squash/rebase 合入：$merged_head"
   fi
+  remove_verified_worktree "$path" "$branch" "$tip" "$base" "$target" "$force"
 }
 
 # ---------- prune ----------
 cmd_prune() {
   git -C "$MAIN_ROOT" worktree prune -v
+  cleanup_empty_wt_root
   cmd_status | grep '孤儿目录' || log "无孤儿目录"
 }
 

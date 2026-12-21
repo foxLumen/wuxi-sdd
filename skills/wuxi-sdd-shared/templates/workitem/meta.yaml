@@ -10,7 +10,7 @@ parallel_with: []      # 可与之并行的其他 feature-slug 列表（由 orch
 shared_resources: []   # 独占的本机/环境共享资源（如 port:8080, docker:db）
 open_questions: 0      # spec 中未解决的 NEEDS CLARIFICATION 数量
 
-# ---- 工作区隔离（协议 WORKSPACE_ISOLATION.md；由 .sdd/scripts/sdd-worktree.sh create/adopt 输出）----
+# ---- 工作区隔离（协议 WORKSPACE_ISOLATION.md；由 工作区脚本 create/adopt 输出）----
 base_branch: "master"                # 按 create 或 adopt 输出填写实际基线
 feature_branch: "feat/{feature-slug}"
 worktree_name: "{feature-slug}"      # 工作区显示名（Antigravity/Orca/Codex 等 UI 名称；可与目录名、feature_id 不同）

@@ -90,15 +90,18 @@ wuxi-sdd-loop（Phase A 前置检索/原料固化与门禁 → Phase B 实现与
 
 ## 核心协议与基线
 
-位于消费仓库 `.sdd/`，AI 必须读取本地文件，不得凭记忆推断：
+位于同级共享技能 `wuxi-sdd-shared/`（消费仓库 `.sdd/` 若存在同名覆写或 `--standalone` 副本则优先），AI 必须读取本地文件，不得凭记忆推断：
 
 | 文件 | 作用 |
 |---|---|
-| `.sdd/protocol/SDD_PROTOCOL.md` | 追溯链路、三档规则、状态机与验证证据契约 |
-| `.sdd/protocol/WORKSPACE_ISOLATION.md` | worktree 隔离、并行边界、拆分、变基与合回协议 |
-| `.sdd/protocol/AGENT_ROUTING.md` | 三条核心原则（人机拍板口、审查与浏览器硬隔离、扁平 `agent`/`model` 路由） |
-| `.sdd/baselines/karpathy-workflow.md` | 工程工作流基线（所有项目默认启用） |
-| `.sdd/baselines/spring-code-style.md` / `spring-javaformat.md` | Java/Spring 基线（按 `.sdd/constitution.md` 显式启用） |
+| `wuxi-sdd-shared/SKILL.md` | 共享协议、模板、基线与脚本的统一资源索引与解析规则 |
+| `wuxi-sdd-shared/protocol/SDD_PROTOCOL.md` | 追溯链路、三档规则、状态机与验证证据契约 |
+| `wuxi-sdd-shared/protocol/WORKSPACE_ISOLATION.md` | worktree 隔离、并行边界、拆分、变基与合回协议 |
+| `wuxi-sdd-shared/protocol/AGENT_ROUTING.md` | 三条核心原则（人机拍板口、审查与浏览器硬隔离、扁平 `agent`/`model` 路由） |
+| `wuxi-sdd-shared/baselines/karpathy-workflow.md` | 工程工作流基线（所有项目默认启用） |
+| `wuxi-sdd-shared/baselines/spring-code-style.md` / `spring-javaformat.md` | Java/Spring 基线（按 `.sdd/constitution.md` 显式启用） |
+| `wuxi-sdd-shared/scripts/sdd-resolve.sh` | 入口设置见共享技能说明。在目标工作区用 `"$SDD_RESOLVE" path <资源名>` 解析文件，`"$SDD_RESOLVE" worktree status` 查看工作区 |
+| `wuxi-sdd-shared/scripts/sdd-worktree.sh` | 工作区隔离脚本（自动定位消费仓库主检出并读取 `.sdd/worktree.conf`） |
 
 ---
 

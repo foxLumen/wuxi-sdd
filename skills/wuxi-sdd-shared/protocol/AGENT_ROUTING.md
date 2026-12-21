@@ -19,7 +19,7 @@
 
 ### 3. 扁平路由：只配 `agent` 和 `model`
 
-消费仓库可在 `.sdd/agent-routing.yaml` 中按「工作环节」或「具体 Skill 名」直接指定 `agent` 和/或 `model`（模板见 `.sdd/templates/agent-routing.yaml.example`）。**不引入额外的中间层级**，未配置的环节按平台默认灵活决定。
+消费仓库可在 `.sdd/agent-routing.yaml` 中按「工作环节」或「具体 Skill 名」直接指定 `agent` 和/或 `model`（模板见 `wuxi-sdd-shared/templates/agent-routing.yaml.example`）。**不引入额外的中间层级**，未配置的环节按平台默认灵活决定。
 
 #### `agent` 与 `model` 的区别
 
