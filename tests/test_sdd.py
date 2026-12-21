@@ -26,6 +26,10 @@ class Project(unittest.TestCase):
         self.env = dict(HOME=str(self.base), PATH=os.environ["PATH"], GIT_CONFIG_NOSYSTEM="1",
                         GIT_CONFIG_GLOBAL=os.devnull, LC_ALL="C", GIT_TERMINAL_PROMPT="0")
         self.call("git", "init", "-q", "-b", "master")
+        # The worktree helper also creates commits via git merge.
+        self.call("git", "config", "--local", "user.useConfigOnly", "true")
+        self.call("git", "config", "--local", "user.name", "Fixture")
+        self.call("git", "config", "--local", "user.email", "fixture@example.invalid")
         self.conf = self.repo / ".sdd/worktree.conf"
         self.shared = self.repo / ".agents/skills/wuxi-sdd-shared"
         self.tool = self.shared / "scripts/sdd-worktree.sh"
@@ -47,13 +51,11 @@ class Project(unittest.TestCase):
         with (self.repo / ".gitignore").open("a") as f:
             f.write("local/\n")
         self.call("git", "add", ".")
-        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                  "commit", "-qm", "Isolated test fixture")
+        self.call("git", "commit", "-qm", "Isolated test fixture")
 
     def test_cli_fresh_install_and_worktree(self):
         self.env["LC_ALL"] = "C.UTF-8"
-        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                  "commit", "--allow-empty", "-qm", "Existing project")
+        self.call("git", "commit", "--allow-empty", "-qm", "Existing project")
         self.assertIn(".sdd/", self.call("bash", CLI, "doctor", code=1))
         self.assertIn("wuxi-sdd-sketch", self.call("bash", CLI, "init", "--dry-run"))
         self.call("bash", CLI, "init", "--unknown", ok=False)
@@ -82,8 +84,7 @@ class Project(unittest.TestCase):
         self.baseline()
         path = ".agents/skills/wuxi-sdd-shared/LICENSE"
         self.call("git", "rm", "--cached", path)
-        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                  "commit", "-qm", "Omit one installed file")
+        self.call("git", "commit", "-qm", "Omit one installed file")
         self.assertIn("master lacks " + path, self.call("bash", CLI, "doctor", code=2))
 
     def test_doctor_rejects_incomplete_project(self):
@@ -308,8 +309,7 @@ class Project(unittest.TestCase):
         self.assertIn('base_branch: "master"', self.call(self.tool, "create", "detached"))
 
     def test_custom_base_survives_update(self):
-        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                  "commit", "--allow-empty", "-qm", "Existing project")
+        self.call("git", "commit", "--allow-empty", "-qm", "Existing project")
         self.call("git", "branch", "-m", "main")
         self.assertIn("未找到本地 master", self.install("--dry-run"))
         self.assertIn("未找到本地 master", self.install())
@@ -517,8 +517,7 @@ class Project(unittest.TestCase):
             'worktree: "@sibling/owned/done"\nphase: verify\nstatus: completed\n'
         )
         self.call("git", "add", ".", cwd=wt)
-        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                  "commit", "-qm", "Feature done", cwd=wt)
+        self.call("git", "commit", "-qm", "Feature done", cwd=wt)
         self.call(self.tool, "merge", "done", "--strategy", "merge")
         main_meta = self.repo/"workitems/20260417-done/meta.yaml"
         main_meta.write_text(
@@ -534,8 +533,7 @@ class Project(unittest.TestCase):
         self.assertNotIn("已合入", fresh_line)
         (wt/"follow-up").write_text("still needed")
         self.call("git", "add", "follow-up", cwd=wt)
-        self.call("git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                  "commit", "-qm", "More work after the merge", cwd=wt)
+        self.call("git", "commit", "-qm", "More work after the merge", cwd=wt)
         status = self.call(self.tool, "status")
         self.assertNotIn("可清理", status)
         self.assertIn("新增提交", status)
