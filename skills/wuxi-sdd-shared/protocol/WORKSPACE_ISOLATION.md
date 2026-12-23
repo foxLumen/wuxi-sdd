@@ -9,7 +9,7 @@
 **一个 workitem = 一个 feature 分支 + 一个独立 git worktree。**
 
 `workitems/{YYYYMMDD}-{feature-slug}/` 只是**文档目录**，不构成隔离。真正的隔离单位是 git worktree：
-每个 feature 的代码改动、SDD 产物、构建产物、未提交 WIP 都只存在于自己的 worktree 目录内。
+每个 feature 的代码改动、SDD 产物、最终构建与未提交 WIP 都只存在于自己的 worktree 目录内。性能对照可按 `PERFORMANCE.md` 使用独立构建的基线，验收和证据归档仍在本工作区完成。
 
 ```text
 <repo>/                              主检出：只用于切基线 / 合并 / 建 worktree，不直接实现
@@ -73,6 +73,8 @@
 `create` 和 `adopt` 默认使用 `master`。项目可在 `.sdd/worktree.conf` 中设置 `SDD_BASE_BRANCH`。只有显式设为空字符串时才跟随主检出当前分支，主检出为 detached HEAD 时回退到 `master`。单个工作项可用 `--base <分支>` 覆盖项目设置，例如从尚未合入的功能分支切出子任务。
 
 ### 2. 合回策略（避免 `merged_commit` 死锁与外部宿主句柄损坏）
+
+工作项合回前先按 `SDD_PROTOCOL.md`「合并前提」核对验收、必要的独立审查与授权。`worktree check` 与 `merge` 仅检查工作区和 Git 条件。若变基可能影响验证或审查，先单独变基并复核，再合回。
 
 - **本地一键合回（推荐）**：
   ```bash

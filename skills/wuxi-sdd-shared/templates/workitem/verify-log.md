@@ -3,7 +3,7 @@
 **Feature**: `{feature-slug}`
 **Worktree / Branch**: `.worktrees/{feature-slug}` · `feat/{feature-slug}`
 
-每次执行追加一行。重跑时保留原 TEST 和 AC，另分配一个 EVID。
+每次执行追加一行。重跑时保留原 TEST 和 AC，另分配一个 EVID。性能实验一次命令采集多轮时，在附件列写明文件与对应轮次，逐轮数据带回该 EVID。
 
 ---
 
@@ -24,7 +24,8 @@
 | TEST-004 | AC-003 | unit | EVID-004 | [时间] | `[命令]` | | | |
 | TEST-005 | AC-004 | integration | EVID-005 | [时间] | `[命令]` | | | |
 
-- **失败根因与修复摘要**（有失败时填写）：
+<!-- 意外异常按 templates/workitem/reproduction.md 记录首次现场或引用已有问题节。复现时写明条件变化、命中数与尝试数，未执行不分配 EVID。 -->
+- **排查与修复**（出现异常时填写）：[假设、观测与反证、已确认原因或待查项、采取的措施和复测结果]
 - **本轮提交**：`[commit hash 或待确认]`
 
 ---

@@ -2,14 +2,14 @@
 
 **Feature**: `{feature-slug}`
 **验证日期**: [DATE]
-**Worktree / Branch**: `.worktrees/{feature-slug}` · `feat/{feature-slug}` @ `[HEAD 短哈希]`（`"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree check` 退出码 0；证据均在此目录产生）
-**共享资源占用**: [端口 / 容器 / 数据库由哪个 worktree 的产物提供；无则填 N/A]
+**Worktree / Branch**: `.worktrees/{feature-slug}` · `feat/{feature-slug}` @ `[HEAD 短哈希]`（`"${SDD_RESOLVE:-.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh}" worktree check` 退出码 0；最终构建与验收记录均来自此工作区）
+**共享资源占用**: [端口 / 容器 / 数据库归属。性能对照分别注明基线与最终版本的提交、构建来源、产物标识和 EVID。无则填 N/A]
 
 ---
 
 ## 验证范围
 
-- 规格版本：`spec.md`（[版本/日期]）
+- 验收依据：`spec.md` 或 `sketch.md`（[版本/日期]）
 - 验证对应 AC 列表：[AC-001, AC-002, AC-003, AC-004]
 - 测试命令最后执行时间：
 
@@ -17,7 +17,7 @@
 
 ## 逐条验证结果
 
-沿用计划或草图中的测试编号。执行后，从 `verify-log.md` 引用最近一次有效记录的 EVID、时间和结果。未执行的测试保留“待验证”，其余结果栏留空。
+沿用计划或草图中的测试编号。正式验收首次全绿通过时可直接在此填写每条 TEST 的 EVID、时间与实测结果；发生失败重试、异常复现或性能多轮实验时，先记录到 `verify-log.md`，再在此引用最近一次有效记录。未执行的测试保留“待验证”，其余结果栏留空。
 
 | TEST-ID | AC | 类型 | EVID-ID | 执行时间 | 命令或操作 | 退出码 | 实测结果或附件 | 结论 |
 |---|---|---|---|---|---|---|---|---|
@@ -28,6 +28,9 @@
 | TEST-005 | AC-004 | integration | | | | | | 待验证 |
 
 ---
+
+<!-- 仅缺陷修复引用首次现场、修复前后对照与回归结果。标明原场景是否实际复现、替代证据覆盖范围和未验证条件。 -->
+<!-- 仅性能优化类在上表分别列出性能和正确性结果，相对链接本工作项的 evidence/README.md（或已有等价复盘）中的同组对照、逐轮数据、对账与复算方法。 -->
 
 ## 截图 / 录屏证据（如有）
 
@@ -55,6 +58,16 @@
 - 过期时间：
 - 风险描述：
 - 回滚方案：
+
+---
+
+## 范围外 / 历史问题（如有，本次不修改）
+
+<!-- 首轮直写 verify.md 且发现范围外/历史问题时登记于此（与 verify-log.md 同口径），无则填 N/A -->
+
+| ID | 发现命令 | 现象 | 建议归属 | 状态 |
+|---|---|---|---|---|
+| [ISS-xxx / N/A] | | | | |
 
 ---
 

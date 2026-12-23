@@ -1,14 +1,14 @@
 feature_id: "{feature-slug}"
-workitem_id: "{YYYYMMDD}-{HHmmss}-{SSS}-{uuuuuu}"   # 创建时刻精确到微秒，与 spec.md 一致
+workitem_id: "{YYYYMMDD}-{HHmmss}-{SSS}-{uuuuuu}"   # 创建时刻精确到微秒，有 spec.md 时与其一致
 created: "YYYY-MM-DD"
-lane: standard         # sketch-implement | standard | extended
+lane: standard         # sketch-implement | standard | extended（按设计取舍选择，不按文件数）
 phase: specify         # sketch | specify | clarify | plan | tasks | analyze | implement | review | verify | release | observe | closeout
 status: pending        # pending | draft | in_progress | partial | paused | blocked | awaiting_approval | rework | completed
-risk_level: medium     # low | medium | high
+risk_level: medium     # low | medium | high（按 SDD_PROTOCOL.md 事前六问与完整 diff 复核判定，驱动审查与验收门禁）
 blocked_by: []         # 阻塞本 feature 的其他 feature-slug 列表
 parallel_with: []      # 可与之并行的其他 feature-slug 列表（由 orchestrator 填写）
 shared_resources: []   # 独占的本机/环境共享资源（如 port:8080, docker:db）
-open_questions: 0      # spec 中未解决的 NEEDS CLARIFICATION 数量
+open_questions: 0      # 草图或规格中未解决的 NEEDS CLARIFICATION 数量
 
 # ---- 工作区隔离（协议 WORKSPACE_ISOLATION.md；由 工作区脚本 create/adopt 输出）----
 base_branch: "master"                # 按 create 或 adopt 输出填写实际基线

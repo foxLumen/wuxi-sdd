@@ -31,22 +31,24 @@ workitems/
     ├── verify-failures.md           # 三振失败或无法自动化项追踪（wuxi-sdd-loop 产物，按需）
     ├── verify.md                    # 正式验证报告（wuxi-sdd-verify 产物）
     ├── evidence/                    # 截图、日志、输出证据附件
+    │   ├── README.md                # 性能优化类复盘（问题、实验、取舍、结果、对账、限制与复算）
+    │   └── rounds.csv               # 脱敏逐轮数据示例，可沿用项目格式
     └── release.md                   # 发布前审查 + 部署留痕与上线观察（wuxi-sdd-release-review 产物）
 
-docs/raw/
-├── INDEX.md                         # 项目级跨需求只读原料索引（wuxi-sdd-wiki ingest，含 SRC-xxx）
-├── *.md                             # 第三方协议、行业规范、旧系统说明等只读快照/提取稿
+docs/raw/                            # [按需] 项目级跨需求长期只读原料（与 docs/wiki/ 物理隔离，防检索污染）
+├── INDEX.md                         # 项目级原料索引（wuxi-sdd-wiki ingest，含 SRC-xxx）
+├── *.md                             # 第三方协议、行业规范、旧系统说明等只读快照/提取稿（新版另存不覆盖）
 └── assets/                          # 项目级参考图（大文件/敏感原件放 .gitignore 或外部链接）
 
-docs/wiki/
-├── INDEX.md                         # 项目活知识库入口索引（wuxi-sdd-wiki）
+docs/wiki/                           # 项目结构化活知识库（稳定两层、按需生长，不建空壳页）
+├── INDEX.md                         # 分区导航入口（无日期列，仅增删移页或摘要变化时更新）
+├── overview.md                      # L1 全局视角：项目定位 + 核心业务主链路 + 业务域↔技术落点唯一主映射表
 ├── lessons.md                       # 项目级返工/踩坑经验台账与频次晋升池（wuxi-sdd-wiki sync）
-├── architecture.md                  # 架构与数据流现状
-├── environment.md                   # 本地与测试环境速查
-├── glossary.md                      # 领域术语与状态枚举
-├── domain/                          # 核心业务域文档
-├── decisions/                       # 架构决策记录（ADR）
-└── diagrams/                        # 项目级架构/拓扑图及脚本（按 .sdd/agent-routing.yaml 的 diagrams 配置，默认文档内联 Mermaid）
+├── business/                        # [按需] 业务体系：glossary.md + <domain>.md（规则、流程、异常口径）
+├── tech/                            # [按需] 技术体系：architecture.md、operations.md + <module>.md（拓扑、不变式与源码指针，反抄写）
+├── decisions/                       # [按需] 关键业务与技术架构决策记录（ADR）
+├── performance.md                   # [按需] 性能专题索引（指向各工作项实际复盘路径）
+└── diagrams/                        # [按需] 项目级架构/拓扑图及脚本（默认文档内联 Mermaid）
 
 workitems/
 └── .conflict-log.md                 # 多 feature 冲突与共享资源排期（wuxi-sdd-orchestrator 产物）

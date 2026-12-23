@@ -3,7 +3,7 @@ name: wuxi-sdd-plan
 description: 基于 spec 生成技术实现计划，包括架构方案、数据模型、接口契约、测试策略和风险取舍，自动核对项目知识库并只读已固化输入快照。
 license: MIT
 metadata:
-  version: "1.5.1"
+  version: "1.7.0"
   author: harry.ran
   role: 技术架构师
 ---
@@ -32,16 +32,11 @@ metadata:
 
 1. 读取 `templates/workitem/plan.md` 与 `spec.md`，提取核心需求、约束、成功标准；检查 `spec.md` 的 `Wiki Check`——若尚未检索过项目知识库，自动内置补做一次 `wuxi-sdd-wiki`（`query`；无库时自动轻量冷启动 `init`），优先核对受影响模块的现行架构与 `lessons.md` 避坑条。
 2. 研究现有代码结构和上下游依赖（复杂代码库委派只读调研子对话产出 `research.md`）。
-3. 生成主计划文档 `plan.md`，包含：
-   - 技术上下文（语言、框架、存储、性能目标）
-   - 宪章检查（方案符合架构边界、幂等/回滚策略明确）
-   - 架构摘要：现状 vs 目标，主流程调用链路（按 `.sdd/agent-routing.yaml` 的 `diagrams` 配置出图：默认内联 Mermaid；若 `skill` 为 `auto` 或指定已安装的画图技能且满足 `trigger` 条件——默认 `complex` 涵盖跨系统拓扑、多泳道协作、评审级插图或动画——则协同出图并落盘至 `workitems/{YYYYMMDD}-{feature-slug}/{output_dir}/`（默认 `diagrams/`）且保留绘图脚本，相对路径引用；无匹配技能时静默回退 Mermaid）
+3. 生成主计划文档 `plan.md`（按 `FR/AC` 编号引用 `spec.md`，不重复抄写需求正文），包含：
+   - 技术上下文、宪章检查、架构摘要与调用链路（需配图时按 `.sdd/agent-routing.yaml` 的 `diagrams` 配置出图，默认内联 Mermaid）
    - 文件改动图（File Map：每条 `PLAN-xxx` 映射到对应 `AC`）
-   - 错误处理与一致性策略
-   - 可观测性规划（日志、指标、告警）
-   - 测试策略（每条 `AC` 有对应 `TEST-xxx`，覆盖正常/边界/异常）
-   - 上线与回滚策略
-   - 风险与取舍
+   - 错误处理与一致性、可观测性、测试策略（每条 `AC` 对应 `TEST-xxx`，覆盖正常/边界/异常）、上线与回滚、风险与取舍
+   - **性能触发钩子**：性能优化/回退修复/量化收益必读 `protocol/PERFORMANCE.md`，在测试策略中约定基线与受控实验、逐轮采集、独立对账及复算方法，File Map 纳入工具和证据
 4. 按需生成：
    - `data-model.md`（涉及数据结构变更时，使用 `templates/workitem/data-model.md`）
    - `contracts/{endpoint}.md`（涉及 API/事件变更时）

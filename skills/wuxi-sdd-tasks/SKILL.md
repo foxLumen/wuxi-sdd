@@ -3,7 +3,7 @@ name: wuxi-sdd-tasks
 description: 将技术方案分解为可串行/并行执行的任务树，支持单 worktree 轻量并行或多子 worktree 并行调度。
 license: MIT
 metadata:
-  version: "1.4.2"
+  version: "1.6.1"
   author: harry.ran
   role: 技术专家
 ---
@@ -33,14 +33,13 @@ metadata:
    - **Phase 1 Setup**：项目初始化、目录、依赖、配置（串行）
    - **Phase 2 Foundational**：所有故事前置基础设施（串行，阻塞后续所有 Phase）
    - **Phase 3+ User Stories**：按用户故事分组（Phase 间可并行，前提是无文件冲突）
-   - **Phase N Polish & Review**：文档/回归整理、独立代码审查 `wuxi-sdd-review`（串行）
-   - **Phase N+1 Merge & Cleanup**：使用 `"$SDD_RESOLVE" worktree merge {slug}` 合回 `meta.yaml.base_branch`，核实合入结果及工作区的清理或保留原因（串行，verify 通过后）
-4. 标记可并行任务 `[P]`（不同文件、无直接依赖的任务）。
-5. 每个任务必须包含具体文件路径或明确修改目标，避免「实现业务逻辑」类粗粒度描述。
-6. 每个关键任务（特别是 User Story 实现）须有测试任务（TDD：测试任务先于实现任务）。
-7. 若 `.sdd/constitution.md` 启用了特定技术栈基线（如 Java/Spring 的 `spring-code-style`、`spring-javaformat`），在对应 Phase 加入风格/格式化与 UT 检查任务。
-8. 更新 `meta.yaml` 为 `phase: tasks`（初稿 `draft`；若前置 `plan` 仍未 `completed` 则 `meta.yaml.phase` 必须留在 `plan` 不得越级；达标后：扩展流 `lane: extended` 置 `tasks: completed` 并切入 `phase: analyze` 执行 `wuxi-sdd-analyze`，标准流若跳过 `analyze` 则置 `status: awaiting_approval` 等待用户显式拍板退出规划期，严禁未经确认直接进入 `wuxi-sdd-implement`）。
-9. **停止条件**：`plan.md` 不存在时停止，路由回 `wuxi-sdd-plan`；任务无法写出完成标准时停止补充后继续。
+   - **Phase N Polish & Review**：文档/回归整理、按 `protocol/SDD_PROTOCOL.md` 风险矩阵与生效审查策略按需安排 `wuxi-sdd-review`（串行）
+   - **Phase N+1 Merge & Cleanup**：满足「合并前提」后合回 `meta.yaml.base_branch`，核实合入结果及工作区的清理或保留原因（串行）
+4. 标记可并行任务 `[P]`；每个任务按 `FR/AC/PLAN` 编号互指并写明文件路径与完成标准（不重复抄写规格/方案正文）。
+5. 关键行为任务须配 TDD 测试任务（先测试后实现）；性能优化类任务必读 `protocol/PERFORMANCE.md`，先采基线再改热点，争用同一测量环境的任务串行。
+6. 若 `.sdd/constitution.md` 启用特定栈基线，在对应 Phase 加入风格/格式化与 UT 检查任务。
+7. 更新 `meta.yaml` 为 `phase: tasks`（若前置 `plan` 仍未 `completed` 则 `phase` 留在 `plan`；扩展流达标后置 `tasks: completed` 切入 `phase: analyze`，标准流跳过 `analyze` 时置 `status: awaiting_approval` 等待退出规划期确认）。
+8. **停止条件**：`plan.md` 不存在时停止路由回 `wuxi-sdd-plan`；任务无法写出完成标准时先补充。
 
 ## 并行执行与子智能体调度
 

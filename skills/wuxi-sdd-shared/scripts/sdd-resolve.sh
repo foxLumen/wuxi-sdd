@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# version: 1.0.1
+# version: 1.3.0
 # author: harry.ran
-# plugin-version: 0.11.1
+# plugin-version: 0.14.0
 # Keep the caller's worktree as cwd. Resolve shared files relative to this tool.
 set -euo pipefail
 unset CDPATH

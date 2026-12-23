@@ -3,7 +3,7 @@ name: wuxi-sdd-specify
 description: 将用户需求与外部原始材料转成可评审、可验证的规格说明，内置前置项目知识库检索（无库时轻量冷启动）与工作区输入快照固化。
 license: MIT
 metadata:
-  version: "1.5.2"
+  version: "1.7.0"
   author: harry.ran
   role: 资深需求分析师
 ---
@@ -27,30 +27,14 @@ metadata:
 
 ## 工作流程
 
-0. **工作区隔离（前置，不可跳过）**：确定 `{feature-slug}` 后准备独立 worktree（协议见 `protocol/WORKSPACE_ISOLATION.md`）：
-   - **CLI / 非 Antigravity 场景**：续作/吃当前未合入提交时 `create {slug} --base <当前分支>`，否则 `create {slug}`（支持 `--dir`）；
-   - **Antigravity / 宿主托管工作区场景**（凡含 Antigravity 参与的多 Agent 协同，优先由 Antigravity 建区以免分支冲突且供 Orca/Codex/Pi/DeepSeek 共享）：在宿主已创建的 worktree 内运行 `"$SDD_RESOLVE" worktree adopt {slug} [--name "<显示名>"] [--base <branch>]`；
-   - 已存在则 `check`。之后**在该 worktree 内**落盘一切产物；纯流程/文档类例外才在主检出登记 `isolation_override`。
-1. **内置前置知识检查（自动，无需用户先手动喊 `wuxi-sdd-wiki`）**：
-   - 若 `docs/wiki/INDEX.md` 已存在 → 自动按 `wuxi-sdd-wiki`（`query`）只读检索 `INDEX.md`、`lessons.md`（匹配相关模块避坑条）及 0–3 篇关联主题页（如 `sketch.md` 已检过且无新增模块，可直接沿用）；
-   - 若 `docs/wiki/INDEX.md` 不存在 → 自动触发 `wuxi-sdd-wiki`（`init` 轻量冷启动），仅扫现有 `README.md`、`docs/` 与顶层目录快速建立最小 `docs/wiki/INDEX.md` + `docs/wiki/lessons.md`（不阻塞主流程），并提示后续可显式执行 `wuxi-sdd-wiki init` 补深架构页。
-2. **工作区原始输入固化（有在线/外部资料时一次性完成）**：
-   - 仅服务于本次需求的 PRD / 飞书文档 / PDF / Excel / 原型截图 → 固化到当前 worktree 的 `workitems/{YYYYMMDD}-{feature-slug}/inputs/`：建 `inputs/SOURCES.md`（登记 `SRC-xxx`、原文 URL/来源、拉取日期、版本、脱敏状态）并落静态 Markdown 快照/提取摘要/关键图片（在线文档借助已安装外部工具抓取，无工具则引导粘贴关键段，**绝不只留裸 URL**；大二进制与敏感原件不入 git，脱敏后留摘要）；
-   - 若资料属于跨需求长期复用的权威协议/规范 → 提示或联动 `wuxi-sdd-wiki`（`ingest`）入项目级 `docs/raw/` 并在 `spec.md` 引用相对路径；
-   - 后续 `plan` / `tasks` / `implement` / `verify` 只读已固化快照，若中途外部文档改版统一走 `wuxi-sdd-change-control`。
-3. 在 worktree 内初始化 `workitems/{YYYYMMDD}-{feature-slug}/meta.yaml`（按 `templates/workitem/meta.yaml`）：生成 Workitem-ID，写入 `create`/`adopt` 输出的 `base_branch` / `feature_branch` / `worktree_name` / `worktree`，置 `phase: specify`（起草中 `status: draft`，存在阻塞歧义 `open_questions > 0` 时置 `status: blocked` 转 `wuxi-sdd-clarify-analyze`，无阻塞歧义且达标后置 `status: awaiting_approval` 或 `completed`）。
-4. 读取 `templates/workitem/spec.md`，按模板生成完整 spec（头部 Branch / Worktree 与 meta.yaml 一致；`Input` 引用 `inputs/SOURCES.md` 或 `docs/raw/...`；`Wiki Check` 如实记录 `queried` / `bootstrapped` / `skipped`）。
-5. 逐项明确写出：
-   - 背景与目标、非目标（范围边界）
-   - 用户故事与优先级（P1/P2/P3），每个验收场景分配唯一的 AC-xxx，关联对应的 FR/NFR。跨故事连续编号，后续修改保留原有编号
-   - 功能需求（FR-xxx）、非功能需求（NFR-xxx）
-   - 关键实体（如涉及数据模型）
-   - 业务规则（触发条件 + 判断逻辑 + 输出结果）
-   - 边界与异常场景
-   - 成功标准（量化）、业务指标
-   - 配图（按需）：涉及多角色业务流、用户旅程或复杂状态流转时，按 `.sdd/agent-routing.yaml` 的 `diagrams` 配置出图（默认内联 Mermaid；若 `skill` 为 `auto` 或指定已安装的画图技能且满足 `trigger` 条件，则协同出图并落盘至 `workitems/{YYYYMMDD}-{feature-slug}/{output_dir}/`，默认 `diagrams/`，相对路径引用；无匹配技能时静默回退 Mermaid）
-6. 对模糊点（含外部资料与现行 Wiki/代码冲突之处）使用 `[NEEDS CLARIFICATION: ...]` 标记，不做实现设计。
-7. **停止条件**：存在重大歧义（一条需求有两种以上合理解读）时停止，说明歧义点，等待澄清，不自行选择。
+0. **工作区隔离（前置）**：按 `protocol/WORKSPACE_ISOLATION.md` 准备独立 worktree（CLI 用 `create`，Antigravity / 宿主托管场景先建区再 `adopt`，已存在则 `check`），之后在该 worktree 内落盘全部产物；主检出纯文档例外须登记 `isolation_override`。
+1. **前置知识检查与输入固化**：`docs/wiki/INDEX.md` 已存在则自动 `wuxi-sdd-wiki`（`query`），不存在则自动轻量冷启动 `init`。单次外部/在线资料一次性固化到 `workitems/{YYYYMMDD}-{feature-slug}/inputs/`（`SOURCES.md` + 静态快照/脱敏摘要，绝不只留裸 URL；跨需求长期资料走 `wuxi-sdd-wiki ingest` 入 `docs/raw/`）。后续阶段只读快照，外部改版走 `wuxi-sdd-change-control`。
+2. 在 worktree 内初始化 `meta.yaml`（按 `templates/workitem/meta.yaml`）：写入 Workitem-ID、工作区四元组、按 `protocol/SDD_PROTOCOL.md` 事前六问判定的 `lane` 与 `risk_level`，置 `phase: specify`（存在阻塞歧义 `open_questions > 0` 时置 `blocked` 转 `wuxi-sdd-clarify-analyze`，达标后置 `awaiting_approval` 或 `completed`）。
+3. 读取 `templates/workitem/spec.md`，按模板生成完整 spec（头部与 `meta.yaml` 一致，`Input` 与 `Wiki Check` 如实填写），逐项明确写出：
+   - 背景与目标、非目标（范围边界）、用户故事与全局唯一 `AC-xxx`（关联 `FR/NFR`）
+   - 功能需求（`FR-xxx`，用 MUST/SHOULD/MAY）、非功能需求（`NFR-xxx`）、关键实体、业务规则（触发条件 + 判断逻辑 + 输出结果）、边界与异常、量化成功标准与业务指标
+   - **专项触发钩子**：异常排查/修复按 `templates/workitem/reproduction.md` 引用首次现场与原场景回归；性能优化/回退修复/量化收益必读 `protocol/PERFORMANCE.md` 分列性能与正确性 AC；需配图时按 `.sdd/agent-routing.yaml` 的 `diagrams` 配置出图（默认内联 Mermaid）。
+4. 对模糊点（含外部资料与现行 Wiki/代码冲突）标 `[NEEDS CLARIFICATION: ...]`，不做实现设计；存在重大歧义时停止等待澄清。
 
 ## 质量门禁
 

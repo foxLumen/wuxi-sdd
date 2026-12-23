@@ -51,7 +51,8 @@ Reopen the project in an agent that reads `.agents/skills/`. You can discuss the
 
 - Use [wuxi-sdd-wiki](skills/wuxi-sdd-wiki/SKILL.md) independently to document a provider contract, trace a design decision or check docs against code. Existing docs can stay in place.
 - Once the base branch includes the installation files, use `wuxi-sdd-specify` to write a formal spec in a separate Git worktree. You can work on several features in parallel.
-- For a bug, use `wuxi-sdd-loop` to reproduce it, fix the code and rerun the tests.
+- For intermittent anomalies or bug fixes, use `wuxi-sdd-loop` to capture the initial incident context and reproduction conditions first, then verify before-and-after evidence when fixing.
+- For performance optimizations or regression fixes, capture a pre-change baseline, keep per-round data with independent correctness checks, and summarize results in `evidence/README.md`. Append retests or changed timing boundaries as new experiment groups within the active work item, keep evidence separate for later work items after merge or closeout, and link each report from the wiki index. Ordinary changes add no extra files.
 - For a release, `wuxi-sdd-release-review` checks the rollback plan and records smoke tests and observations after deployment.
 
 [Skill index](skills/INDEX.md) · [Setup and tool comparison](guide.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Spec Kit attribution](THIRD_PARTY_NOTICES.md)

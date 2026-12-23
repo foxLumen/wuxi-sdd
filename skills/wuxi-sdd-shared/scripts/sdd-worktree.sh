@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# version: 1.0.1
+# version: 1.3.0
 # author: harry.ran
-# plugin-version: 0.11.1
+# plugin-version: 0.14.0
 # SDD 工作区隔离助手：每个 workitem = 一个 feature 分支 + 一个独立 git worktree。
 # 兼容多 Agent（Antigravity / Orca / Codex / Pi / DeepSeek / Cursor / Claude）工作区与四元组解耦。
 #

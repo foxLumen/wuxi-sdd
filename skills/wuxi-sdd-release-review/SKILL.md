@@ -8,7 +8,7 @@ description: >-
   Use when 发布审查、发布前门禁、上线前检查、部署后观察、上线冒烟、灰度观察、发布收口、回滚复盘。
 license: MIT
 metadata:
-  version: "2.3.1"
+  version: "2.3.2"
   author: harry.ran
   role: 发布经理
 ---
@@ -28,9 +28,9 @@ metadata:
 
 ## 输入
 
-- `workitems/{YYYYMMDD}-{feature-slug}/verify.md`（结论必须为 `pass` 或 `conditional_pass`）
-- `workitems/{YYYYMMDD}-{feature-slug}/spec.md`、`plan.md`（重点读 Observability 与 Rollout/Rollback）、`tasks.md`、`meta.yaml`
-- 可选：`review.md`、目标环境的部署记录 / 健康检查入口 / 日志与监控面板输出
+- `workitems/{YYYYMMDD}-{feature-slug}/verify.md`（结论必须为 `pass` 或已签字的 `conditional_pass`）
+- `meta.yaml` 与 `spec.md` 或 `sketch.md`，按需读取 `plan.md`、`tasks.md`。必审项须有 `review.md`。
+- 可选：目标环境的部署记录 / 健康检查入口 / 日志与监控面板输出
 
 ---
 
@@ -38,11 +38,11 @@ metadata:
 
 ### 阶段一：发布前审查（Pre-Release Gate）
 
-1. **前置核验**：确认 `verify.md` 结论为 `pass` 或 `conditional_pass`（`fail` 直接拒绝）；若启用了 `wuxi-sdd-review`，确认 `review.md` 为 `approve`（无未解 P0）。
-2. **全链路追溯**：核对 `FR/NFR → AC → PLAN → T → TEST → REVIEW → EVID` 链路完整，无漏验项。
-3. **风险与回滚核查**：确认灰度顺序、向后兼容性、回滚触发条件与回滚步骤可执行，且 `plan.md` 中声明的日志、指标、告警项在目标环境可观测。
+1. **前置核验**：核对 `protocol/SDD_PROTOCOL.md`「合并前提」中的验收与审查条件。验收失败、待签字、必要独立审查缺失或未通过时不得放行。
+2. **全链路追溯**：按当前路径核对适用的需求、方案、任务和审查记录。简易流从草图核对 `AC → TEST → EVID`，不补无关规划文档。
+3. **风险与回滚核查**：确认灰度顺序、向后兼容性、回滚触发条件与回滚步骤可执行，且日志、指标、告警项在目标环境可观测。无 `plan.md` 时在 `release.md` 记录。
 4. **写入 `release.md` 上半场**（按 `templates/workitem/release.md`），输出发布审批结论并同步 `meta.yaml`：
-   - `approve` → `phase: release`、`status: completed`（随 feature 分支提交后执行 `merge` 合入 `base_branch`）；
+   - `approve` → `phase: release`、`status: completed`（随 feature 分支提交，交回调用方核对合并前提并合回）；
    - `conditional_approve` → 必须明确条件、Owner、Deadline（待签字时 `phase: release, status: awaiting_approval`，签字后 `completed`）；
    - `reject` → 说明阻断项，将 `meta.yaml` 拨回目标上游阶段（`phase: implement` 或 `verify`）并置 `status: rework`。
 
@@ -54,7 +54,7 @@ metadata:
 
 1. **部署留痕**：在 `release.md` 下半场记录目标环境（预发 / 灰度 / 生产）、部署时间、发布版本/Commit/镜像、灰度范围、执行方式与执行人；在 `base_branch` 收口跟进中更新 `meta.yaml` 为 `phase: observe`、`status: in_progress`（同步补齐 `merged_into`，不回写已合并的 feature 分支）。
 2. **上线冒烟核验**：执行只读健康检查与核心主链路冒烟（或由浏览器子对话做受控页面点验），在 `release.md` 记录真实命令/路径、结果与时间戳（**严禁口头宣称正常或伪造结果**）。
-3. **观察窗核查**：在约定观察窗口内，逐项对照 `plan.md` Observability 与发布前基线：
+3. **观察窗核查**：在约定观察窗口内，逐项对照方案或发布记录中的观测项与发布前基线：
    - **错误率与日志**：是否有新增 5xx、未捕获异常栈、关键错误日志飙升；
    - **延迟与资源**：P95/P99 延迟、吞吐、CPU/内存/连接池/队列积压是否正常；
    - **告警与业务数据**：有无触发新增告警，核心业务数据抽样是否一致。

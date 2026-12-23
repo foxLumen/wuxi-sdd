@@ -62,8 +62,11 @@ docs:
 
 # --- 闭环与知识晋升策略（可选）---
 policies:
-  # 是否要求实现完成后经过独立 wuxi-sdd-review 再进入 verify/merge
-  require_independent_review: true
+  # 独立代码审查触发策略（默认 risk；可选 always 全量强制审查）
+  # - risk：按 SDD_PROTOCOL.md 的 lane × risk_level 矩阵与专项协议触发（扩展流与 high 风险必审）
+  # - always：全部工作项强制独立 wuxi-sdd-review 与正式 verify
+  # 兼容旧键 require_independent_review: true（等价 always，两键冲突取严；配置不可关闭高风险/扩展流强制要求）
+  review_policy: risk
   # 同一失败项连续几轮触发三振止损（同时编码子对话连续 2 轮失败须升级回主对话重新定因）
   max_fix_rounds: 3
   # wuxi-sdd-loop 范围内验证通过后是否自动 commit（默认 false，需用户显式授权或在此开启）

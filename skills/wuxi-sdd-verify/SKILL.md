@@ -1,9 +1,9 @@
 ---
 name: wuxi-sdd-verify
-description: 对实现结果做证据化验证，输出通过/失败结论与缺口清单，支持浏览器子智能体分离取证，并在合回后衔接 wuxi-sdd-wiki 统一收口。
+description: 对实现结果做证据化验证并输出 pass/fail/conditional_pass 结论，首轮全绿直写 verify.md、多轮修复或实验落 verify-log.md，支持浏览器分离取证与按需 Wiki 收口。
 license: MIT
 metadata:
-  version: "1.7.1"
+  version: "1.9.2"
   author: harry.ran
   role: 测试工程师
 ---
@@ -12,105 +12,56 @@ metadata:
 
 > 在目标工作区根执行 `export SDD_RESOLVE=.agents/skills/wuxi-sdd-shared/scripts/sdd-resolve.sh`。全局或其他安装按同级 `../wuxi-sdd-shared/SKILL.md` 设置入口。下文 `protocol/`、`templates/`、`baselines/` 下的文件用 `"$SDD_RESOLVE" path <资源名>` 定位，当前工作区 `.sdd/` 覆写优先。
 
-当实现完成（且推荐已完成 `wuxi-sdd-review`），需要正式验证每条验收标准时使用本 skill。
+正式验收时使用。按 `protocol/SDD_PROTOCOL.md`「审查策略与兼容优先级」核对新旧键及风险矩阵，必审项先确认独立 `approve` 覆盖当前实现。满足「草图内验收」时复用 `sketch.md`，无需另建报告。只读适用的验证矩阵、证据与阶段门禁。
 
 ## 角色与会话分工
 
-- **测试工程师**（遵循 `protocol/AGENT_ROUTING.md`）：坚持证据优先，对每条验收标准的真实通过状态负责。禁止凭推断得出结论，每项结论必须有可重现的命令或交互证据。
-- **浏览器点验分离**：涉及 UI/交互/视觉（L3）验收时，按 `.sdd/agent-routing.yaml` 的 `browser` 路由委派专用的**浏览器子对话**操作页面、检查 Console/Network 报错并保存截图到 `evidence/`；**严禁让浏览器子对话顺手修改业务代码**。
+- **测试工程师**（遵循 `protocol/AGENT_ROUTING.md`）：坚持证据优先，每项结论必须有可重现的真实命令或交互证据，禁止推断或伪造退出码。
+- **浏览器点验分离**：涉及 UI/交互/视觉（L3）验收时，按 `.sdd/agent-routing.yaml` 的 `browser` 路由委派专用只读浏览器子对话取证并保存截图到 `evidence/`，**严禁顺手修改业务代码**。
 
 ## 输入
 
-- `workitems/{YYYYMMDD}-{feature-slug}/spec.md`（验收标准 AC / 成功标准 SC；简易流可为 `sketch.md`）
-- `plan.md` 中的测试计划与 `tasks.md` 中的任务完成状态（如有）
-- 可选：`workitems/{YYYYMMDD}-{feature-slug}/review.md`、`verify-log.md`、`.sdd/constitution.md`
+- `spec.md`（简易流可为 `sketch.md`）、`meta.yaml`
+- 按适用条件读取：`plan.md`、`tasks.md`、`review.md`、`verify-log.md`、`.sdd/constitution.md`
 - 当前 worktree 代码与测试结果
 
 ## 工作流程
 
-0. **工作区门禁**：`"$SDD_RESOLVE" worktree check {feature-slug}` 退出码 0，且当前 HEAD 为待验证的最终实现 commit；否则停止（验证必须在实现所在的 worktree 内进行，不得在主检出「顺手验」）。在 `verify.md` 头部记录 worktree / 分支 / HEAD 短哈希。
-1. 读取 `spec.md`（或 `sketch.md`）中所有 AC 和 SC。
-2. 按计划或草图中的 TEST 与 AC 逐条核对。同一工作区内，最后一次相关代码改动后的有效记录可以直接引用。缺少记录或结果过期时再执行。每次执行在 `verify-log.md` 追加一行，记录 TEST、AC、类型、工作项内唯一的 EVID、时间、命令或操作、实际退出码、结果及附件。重试保留失败记录，分配新的 EVID。
-3. 按变更类型补齐证据：unit / integration / contract / L3 浏览器（委派浏览器子对话）/ screenshot / 性能 / 安全。
-   - 需要本地栈（端口 / 容器 / 数据库）时，先 `"$SDD_RESOLVE" worktree status` 确认没有其他 worktree 正在占用；启动的服务必须由**本 worktree** 构建的产物提供，并写入 `verify.md`「共享资源占用」。
-4. 若 `.sdd/constitution.md` 启用了特定技术栈基线（如 Java/Spring 的 `spring-code-style`、`spring-javaformat`），核查对应风格/格式化与 UT 覆盖（正常/边界/异常）。
-5. 汇总通过项、失败项、已知缺口及范围外问题（如有），写入 `verify.md` 并同步更新 `meta.yaml`：验证中 `phase: verify, status: in_progress`（分批取证为 `partial`）；`pass` 置 `phase: verify, status: completed`；`conditional_pass` 待签字置 `status: awaiting_approval`（签字后 `completed`）；`fail` 拨回 `phase: implement, status: rework`。
-6. `verify.md` 逐项引用日志中最近一次有效执行的 EVID。未执行的测试标为待验证，证据和退出码留空。输出最终结论（`pass` / `fail` / `conditional_pass`）。
-7. 按下方「Commit 与合回策略」处理产物。
+0. **工作区与完整差异门禁**：运行 `"$SDD_RESOLVE" worktree check {feature-slug}` 确认退出码 0，核对当前 HEAD 为待验证的最终实现，并在 `verify.md` 头部记录 worktree / 分支 / HEAD 短哈希。按 `protocol/SDD_PROTOCOL.md` 核对完整变更（`git diff <base_branch>...HEAD` 及暂存/未暂存/未跟踪改动），确认无未识别的高风险变化或越界修改。
+1. 读取 `spec.md`（或 `sketch.md`）中的所有 AC / SC 与 TEST 编号。
+2. **逐条验证与记录（不重复抄写）**：
+   - 同一工作区内，最后一次相关改动后且未受条件变化影响的有效记录（含由草图转正式验证时的已有 EVID）可直接引用；缺少记录或受改动影响的检查重新执行并分配新 EVID。
+   - **首次全绿通过**：直接将每条 TEST 的 EVID、时间、命令/操作、退出码与实测结果写入 `verify.md`（若有范围外/历史问题 `ISS-xxx`，记入 `verify.md` 对应可选小节），无需另写内容重复的 `verify-log.md`。
+   - **多轮记录**：一旦出现验收失败重试、异常复现排查或性能多轮实验，当轮直接追加到 `verify-log.md` 保留全部历史轮次，最后在 `verify.md` 引用每项测试最近一次有效 EVID。
+3. **按变更类型与专项钩子补齐证据**（合并 `SDD_PROTOCOL.md` 验证矩阵与项目要求）：
+   - **性能优化 / 回退修复 / 量化收益（含简易流）**：必读 `protocol/PERFORMANCE.md`，复测最终版本及可追溯隔离基线，独立对账并复算脱敏逐轮数据，完成 `evidence/README.md`（或等价复盘）并在 `verify.md` 相对链接，分别给出性能和正确性结论。仅触及性能敏感路径保留前后测量。
+   - **异常排查与修复**：按 `protocol/SDD_PROTOCOL.md`「异常现场与复现」和 `templates/workitem/reproduction.md` 核对记录；验收中首次发现异常先留现场再重试；修复时引用修复前后证据，说明原场景、相邻路径、未验证条件和剩余风险。
+   - **本地栈占用**：需本地端口/容器/数据库时先跑 `"$SDD_RESOLVE" worktree status`；**最终服务必须由本 worktree 构建**。性能基线服务仅作隔离对照，在 `verify.md`「共享资源占用」分别记录两版服务与资源归属。
+4. 若 `.sdd/constitution.md` 启用了特定栈基线，核查对应风格/格式化与单测覆盖（正常/边界/异常）。
+5. 写入 `verify.md` 最终结论（`pass` / `fail` / `conditional_pass`，未执行项标待验证、证据留空）并同步 `meta.yaml`：验证中 `in_progress`（分批 `partial`），`pass` 置 `phase: verify, status: completed`，`conditional_pass` 待签字置 `awaiting_approval`（签字后 `completed`），`fail` 拨回 `phase: implement, status: rework`。
+6. `fail`、未签字或未完成必检项时保留现场并停止合回。通过后按下方策略处理。
 
-## 实现约束
+## 实现约束与质量门禁
 
-- **不得修改实现代码**（发现范围内 bug 时记录到 `verify.md` / `verify-log.md`，路由回 `wuxi-sdd-implement` 或 `wuxi-sdd-loop` 修复循环）。
-- 不得伪造证据，命令输出必须来自实际执行，不得手动填写退出码。
-- 结论只能是 `pass`、`fail`、`conditional_pass` 三者之一。
-- `conditional_pass` 必须包含：owner、过期时间、风险描述、回滚方案。
-
-## 质量门禁
-
-- `check` 未通过、或证据来自其他 worktree / 主检出的产物 → 停止，不得输出 `pass`。
-- 任一验收条件缺少测试、测试缺少真实通过记录，或报告中的 TEST、AC、EVID 与日志不一致 → 不得输出 `pass`。
-- 测试命令不可执行（路径不存在、命令报错）→ 记录实际错误，不假设通过。
+- **不得修改实现代码**；发现范围内缺陷路由回 `wuxi-sdd-implement` / `wuxi-sdd-loop` 修复；不得伪造命令或退出码。
+- `conditional_pass` 必须写明 Owner、过期时间、风险描述与回滚方案。
+- `check` 未通过、最终构建不来自本 worktree 或借用主检出产物时停止验收，不得 `pass`（仅 `protocol/PERFORMANCE.md` 允许的隔离基线可跨区作对照）。
+- 任一 AC 缺测试、缺真实通过记录，或 `TEST/AC/EVID` 编号不一致 → 不得 `pass`；命中强制独立审查但仅有降级自审不得放行合并。
+- 性能优化缺可比基线、逐轮附件、可复算复盘或准确性对账不得 `pass`；未达标或差异未解释判 `fail`；先核查脱敏再提交。
+- **本次未复现不能单独证明修复**：偶发问题需核对观察窗口、命中/尝试数及能验证修复机制的证据；证据不足保持待验证。
 
 ## 输出文件
 
 - `workitems/{YYYYMMDD}-{feature-slug}/verify.md`（按 `templates/workitem/verify.md` 填写）
-- `workitems/{YYYYMMDD}-{feature-slug}/verify-log.md`（按 `templates/workitem/verify-log.md` 逐次追加）
-- 按需：`workitems/{YYYYMMDD}-{feature-slug}/evidence/`（截图、日志、输出附件）
+- 按需：`verify-log.md`（失败重试、异常复现或性能多轮实验时）、`evidence/`（截图、日志、性能复盘等）
 
-## Commit 与合回策略
+## Commit、合回与收口策略
 
-**核心原则：verify 产物（`verify.md` / `verify-log.md` / `meta.yaml`）须随最终验收状态一并提交；修复循环的每次 fix 提交须带 `tasks.md`。**
+**verify 产物（`verify.md`、`meta.yaml` 及按需的 `verify-log.md`）须随最终验收状态一并提交；修复循环的每次 fix 提交须同带 `tasks.md`（简易流带 `sketch.md`）。**
 
-### 情形 A：首次验证即通过（无 fix）
+- **正式验收**：获准提交时一并暂存 `verify.md`、`meta.yaml` 及对应审查、日志和附件。按实际结论记录，`conditional_pass` 需签字后才可放行。
+- **发现 bug → fix → re-verify**：先合提 `fix(<scope>): ...`（代码 + 测试 + `tasks.md`/`sketch.md`），复测通过后再提交验收结论与 `verify-log.md`、`meta.yaml`。
+- **合并与清理**：由 Loop 编排时将验收结论交回 Phase D，统一办理发布审批和合回。独立执行时按需先交 `wuxi-sdd-release-review`，核对 `SDD_PROTOCOL.md`「合并前提」全部满足后，按 `protocol/WORKSPACE_ISOLATION.md` 合回与清理。
+- **独立合回后**：本地交付在 `base_branch` 记录 `merged_into`，置 `phase: closeout, status: completed`。按 `protocol/SDD_PROTOCOL.md` 的 Wiki 收口条件，仅当存在长期业务规则、全局映射、横切技术机制、配置、环境变化、可复用经验或产出性能复盘时触发 `wuxi-sdd-wiki`（`sync`）。线上交付按发布观察流程收口。
 
-```bash
-git add workitems/<feature>/verify.md workitems/<feature>/verify-log.md \
-        workitems/<feature>/meta.yaml \
-        workitems/<feature>/tasks.md   # 若有范围外 ISS 追加
-git commit -m "docs(sdd): <feature> 验收记录（PASS）"
-```
-
-### 情形 B：verify 发现 bug → fix → re-verify（`wuxi-sdd-loop` 修复循环）
-
-```bash
-# Step 1 — fix commit（代码 + 测试 + tasks.md 同步）
-git add <修复的代码与测试文件> workitems/<feature>/tasks.md
-git commit -m "fix(<scope>): <简述问题>（verify 发现）"
-
-# Step 2 — 重新运行验证，通过后提交 verify 结论
-git add workitems/<feature>/verify.md workitems/<feature>/verify-log.md workitems/<feature>/meta.yaml
-git commit -m "docs(sdd): <feature> 验收记录（PASS，经 fix 后通过）"
-```
-
-### 情形 C：`conditional_pass`
-
-与情形 A 相同，但 `verify.md` 必须写明 owner / 过期时间 / 风险描述 / 回滚方案。
-
-### 合并与清理（PASS 后，由 `tasks.md` Merge & Cleanup 阶段承接）
-
-```bash
-# 推荐：使用脚本一键完成合回 base_branch（支持 merge/ff/squash；外部宿主目录默认保留防删崩会话，必要时加 --remove-external）
-"$SDD_RESOLVE" worktree merge <slug> [--rebase] [--strategy merge|ff|squash] [--remove-external]
-
-# 远程 PR 合入后先同步本地基线。Squash/Rebase 需从已合入 PR 核实原分支头，无法核实时保留。
-"$SDD_RESOLVE" worktree remove <slug> --delete-branch --merged [--merged-head <PR原始完整提交号>] [--remove-external]
-```
-
-### 收尾知识收口（内置衔接 `wuxi-sdd-wiki` `sync` 与本地直达闭环）
-
-- **标准流 / 扩展流**：合回后（或提交最终 `verify.md` 时）**内置衔接一次 `wuxi-sdd-wiki`（`sync`）**——核对文档一致性、将长期有效的新真相归并至 `docs/wiki/`（按需将可复用的 `inputs/` 归档到 `docs/raw/`），并将验证/返工中暴露的典型踩坑记入 `docs/wiki/lessons.md`；若既无长期真相变化又无典型返工，核对后标注「已核对，无增量」快速跳过。不启用 `wuxi-sdd-release-review` 线上观察的本地交付，在 `base_branch` 收口提交中将 `meta.yaml` 推进至 `phase: closeout`、`status: completed` 并记录 `merged_into`（严禁往已合并的 feature 分支回写制造死锁）。
-- **简易流**：仅当改变了对外行为、配置或环境时触发 `wuxi-sdd-wiki`（`sync`），合回后同样以 `phase: closeout`、`status: completed` 关单。
-
-**禁止：**
-- 在主检出目录补做验证或把主检出的构建产物当作证据
-- `verify.md` 与对应 fix commit 之间插入无关提交
-- `meta.yaml` 状态更新晚于 `verify.md` 单独提交
-- fix 提交不带 `tasks.md`（导致任务状态与代码脱节）
-
-## 通用约束
-
-- 不要跳过当前阶段，除非用户明确要求。
-- 对不确定信息标记 `[NEEDS CLARIFICATION: ...]`，不要假设。
-- 输出必须落盘到 `workitems/{YYYYMMDD}-{feature-slug}/`，路径相对仓库根，禁止本机绝对路径。
-- 每项证据必须可审计、可重现。
-- 产物服务于发布决策，避免无依据的判断。
+禁止在主检出补验、禁止 `meta.yaml` 状态更新晚于 `verify.md` 单独提交。路径一律相对仓库根，禁止本机绝对路径。

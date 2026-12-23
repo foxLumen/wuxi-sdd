@@ -37,9 +37,9 @@ A new worktree starts from the base commit. Uncommitted installation files stay 
 
 `sdd.sh init` installs skills and templates. Your coding agent follows [wuxi-sdd-wiki](skills/wuxi-sdd-wiki/SKILL.md) to maintain the project documentation. Keep these records alongside the code in Git so teammates can find the same rules and their sources.
 
-**The first feature.** If there is no wiki yet, `wuxi-sdd-specify` creates `docs/wiki/INDEX.md` and `docs/wiki/lessons.md` when drafting the first spec. Use `ingest` to keep the source and version of a reusable provider contract and add confirmed rules to the relevant domain page. Keep references specific to one change with its work item.
+**The first feature.** If there is no wiki yet, `wuxi-sdd-specify` creates a partitioned `docs/wiki/INDEX.md` and `docs/wiki/lessons.md`; once the first sync confirms system scope and a business-to-tech mapping, it progressively creates `docs/wiki/overview.md` (project scope, core business flow, and single-source mapping) and expands on demand into `docs/wiki/business/` and `docs/wiki/tech/` (keeping tech pages focused on boundaries, cross-cutting invariants, and source pointers rather than copied schemas or API payloads). Reusable external contracts stay physically isolated in `docs/raw/` so stale raw docs do not pollute wiki searches. Keep references specific to one change with its work item.
 
-**After a merge or release.** In `sync` mode the agent checks the code and tests, then updates only the affected business rules, API contracts and design decisions. It records the causes of rework or rollbacks in `lessons.md` with links to the work items. It can also document earlier commits made outside SDD.
+**After a merge or release.** In `sync` mode the agent idempotently checks the code and tests on the latest base branch, then updates only affected business rules, tech invariants, overview mappings, or design decisions. It records the causes of rework or rollbacks in `lessons.md` with links to the work items. It can also document earlier commits made outside SDD.
 
 **The next change.** Before drafting a spec, planning or investigating a bug, the agent checks the index and past lessons, then reads the relevant topics. For example, before adding a Pay button to order history, try a read-only query.
 
@@ -51,7 +51,7 @@ Here’s where to look in the [duplicate charge example](examples/payment.md).
 
 | Question | Where to look |
 | --- | --- |
-| How did we reproduce it? Which rerun passed? | Specs, reviews and test logs in `workitems/<id>/`. The `inputs/` subdirectory holds material specific to that change. |
+| How did we reproduce it? Which rerun passed? | Specs, reviews and test logs in `workitems/<id>/`. The `inputs/` subdirectory holds material specific to that change, and `evidence/` stores multi-round reproduction logs or performance retrospectives when needed. |
 | Which orders allow one charge? Which payment do we query after a timeout? | Domain rules, API contracts and design decisions in `docs/wiki/`, with sources. |
 | How does the provider define a payment status? | Use `ingest` to keep reusable references in `docs/raw/` with versions and sources. Keep only redacted summaries of sensitive material. |
 | What did an earlier test miss? | `docs/wiki/lessons.md` records the cause of rework, its scope and the work items involved. |
@@ -108,4 +108,6 @@ From the first feature onward, your team can trace why a rule exists and which t
 | Guide an agent through test-driven development and task reviews | [Superpowers](https://github.com/obra/superpowers) |
 | Verify the implementation and tests against each requirement, then reuse business rules and debugging lessons | [Wuxi SDD workflow](skills/wuxi-sdd-shared/protocol/SDD_PROTOCOL.md) |
 
-Use `wuxi-sdd-sketch` for a small change, `wuxi-sdd-specify` for a feature spanning modules or `wuxi-sdd-loop` to investigate a bug. Independent review requires a fresh read-only session. If the client cannot start one, the report must disclose self-review.
+Use `wuxi-sdd-sketch` for clear changes with no new design decisions, regardless of file count. Use `wuxi-sdd-specify` to define rules, compare designs or coordinate modules, and `wuxi-sdd-loop` to investigate or fix bugs. For low-risk sketches that pass on the first run without mandatory review or formal verification, commit `sketch.md` and `meta.yaml` with the change. Loop reuses valid evidence.
+
+New installations default to `policies.review_policy: risk`. Upgrades preserve project settings. Either `always` or legacy `require_independent_review: true` requires independent review and formal verification for every work item. High-risk changes and extended flows always require independent review. Disclose degraded self-review and obtain an independent decision. Before merging, check evidence, required approvals and authorization. Keep the worktree if verification failed or sign-off is pending.

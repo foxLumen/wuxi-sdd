@@ -18,7 +18,8 @@
      - 宿主当前处于 Plan Mode；
      - `lane: extended` 未完成 `phase: analyze` 且结论非 `Go`/`Conditional Go`；
      - 本期必需外部参考在 `docs/raw/` 或 `inputs/` 仍为裸 URL 未固化快照；
-     - 用户尚未在 `awaiting_approval` 显式拍板放行。
+     - 用户尚未在 `awaiting_approval` 显式拍板放行（`sketch-implement` + `risk_level: low` 无歧义且用户已显式要求直接实施验收时，非 Plan Mode 下写完草图可直接衔接实施）。
+   - 工作项合回前按 `SDD_PROTOCOL.md`「合并前提」核对验收、独立审查和授权。验收失败、待签字或缺少必审结论时停止，保留工作区。
 
 3. **路径、凭据与零遥测卫生**：
    - 仓库内所有文档、配置与验证日志严禁写入本机绝对路径、个人用户名、明文密钥或外部会话 UUID。

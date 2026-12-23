@@ -3,7 +3,7 @@
 **Feature**: `{feature-slug}`
 **审查日期**: [DATE]
 **Worktree / Branch**: `.worktrees/{feature-slug}` · `feat/{feature-slug}` @ `[HEAD 短哈希]`
-**审查模式**: `independent-subagent`（新鲜只读上下文）| `self-review (degraded)`
+**审查模式**: `independent-subagent`（新鲜只读上下文）| `independent-human`（独立人工评审）| `self-review (degraded)`
 **基线对照**: `git diff {base_branch}...HEAD`
 
 ---
@@ -49,4 +49,4 @@
 ## 文档 / Wiki 联动建议
 
 - 是否需要同步 `docs/wiki/`：[是（涉及页面：...）/ 否]
-- 范围外技术债（已转记 `tasks.md` 待处理）：
+- 范围外技术债（按需转记 `tasks.md` 或 `sketch.md`）：

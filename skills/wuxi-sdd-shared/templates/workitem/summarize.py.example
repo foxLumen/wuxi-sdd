@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+# version: 1.3.0
+# author: harry.ran
+"""Recompute fixed-input medians for a paired baseline/final CSV."""
+import csv
+from collections import defaultdict
+from decimal import Decimal, DecimalException
+import re
+from statistics import median
+import sys
+
+HEADER = "experiment,scenario,variant,build,round,input,metric,unit,value,output,evid".split(",")
+
+
+def summarize(stream):
+    reader = csv.reader(stream, strict=True)
+    if next(reader, None) != HEADER:
+        raise ValueError("unexpected CSV header")
+    groups = defaultdict(lambda: {"baseline": {}, "final": {}})
+    snapshots, builds, units = {}, {}, {}
+    for row in reader:
+        if len(row) != len(HEADER) or any(not cell.strip() or cell != cell.strip() for cell in row):
+            raise ValueError(f"missing or malformed field at line {reader.line_num}")
+        exp, scenario, variant, build, index, fixture, metric, unit, raw, output, evid = row
+        if (variant not in ("baseline", "final") or not re.fullmatch("[1-9][0-9]*", index)
+                or not re.fullmatch("EVID-[0-9]{3,}", evid)):
+            raise ValueError(f"invalid variant, round or EVID at line {reader.line_num}")
+        value = Decimal(raw)
+        if not value.is_finite() or value < 0:
+            raise ValueError(f"invalid measurement at line {reader.line_num}")
+        key = exp, scenario
+        if snapshots.setdefault(key, (fixture, output)) != (fixture, output):
+            raise ValueError("inconsistent input or output")
+        if builds.setdefault((key, variant), build) != build:
+            raise ValueError("mixed builds")
+        if units.setdefault((key, metric), unit) != unit:
+            raise ValueError("mixed units")
+        samples = groups[key, metric][variant]
+        if index in samples:
+            raise ValueError(f"duplicate sample at line {reader.line_num}")
+        samples[index] = value
+
+    if not groups:
+        raise ValueError("no samples")
+    results = []
+    for (key, metric), samples in sorted(groups.items()):
+        if builds.get((key, "baseline")) == builds.get((key, "final")):
+            raise ValueError("use distinct build or configuration identifiers")
+        if samples["baseline"].keys() != samples["final"].keys():
+            raise ValueError("missing or unmatched rounds")
+        for variant, rounds in samples.items():
+            values = list(rounds.values())
+            results.append((*key, metric, units[key, metric], variant, builds[key, variant],
+                            len(values), median(values), min(values), max(values)))
+    return results
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit("usage: python3 summarize.py rounds.csv")
+    try:
+        with open(sys.argv[1], encoding="utf-8-sig", newline="") as source:
+            rows = summarize(source)
+    except (OSError, ValueError, DecimalException, csv.Error) as error:
+        sys.exit(f"cannot summarize: {error}")
+    writer = csv.writer(sys.stdout)
+    writer.writerow("experiment,scenario,metric,unit,variant,build,n,median,min,max".split(","))
+    writer.writerows(rows)

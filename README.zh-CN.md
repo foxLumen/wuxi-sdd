@@ -49,7 +49,8 @@ bash ../wuxi-sdd/sdd.sh init
 
 - 只想梳理知识时，用 [wuxi-sdd-wiki](skills/wuxi-sdd-wiki/SKILL.md) 整理渠道协议、查找设计依据，或核对文档和代码的差异。已有文档可就地建立索引。
 - 安装文件进入基线分支后，用 `wuxi-sdd-specify` 在独立的 Git 工作区里写正式规格。多个需求可以并行开发。
-- 修复缺陷时，用 `wuxi-sdd-loop` 复现问题、修改代码并复测。
+- 排查偶发异常或修复缺陷时，用 `wuxi-sdd-loop` 先保留首次现场和复现条件，确认修复后再核对前后对照证据。
+- 做性能优化或性能回退修复时，从改动前基线到独立对账全程留证，在工作项 `evidence/README.md` 保留可复算的逐轮数据与复盘。同一任务补测或调整口径按实验组追加，合回关单后的新工作项独立留证，Wiki 索引各次复盘。普通改动不增加附件。
 - 跟进上线时，用 `wuxi-sdd-release-review` 检查回滚方案，记录部署后的冒烟测试和观察结果。
 
 [技能索引](skills/INDEX.md) · [安装与选型](guide.zh-CN.md) · [隐私](PRIVACY.md) · [安全](SECURITY.md) · [贡献](CONTRIBUTING.md) · [MIT 许可](LICENSE) · [Spec Kit 模板声明](THIRD_PARTY_NOTICES.md)

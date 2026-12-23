@@ -3,7 +3,7 @@ name: wuxi-sdd-shared
 description: Wuxi SDD 共享协议、工作项模板、工程基线与工作区隔离脚本的统一资源入口。用 sdd-resolve.sh 在当前工作区逐文件解析项目覆写和同级共享资源。
 license: MIT
 metadata:
-  version: "1.0.1"
+  version: "1.3.0"
   author: harry.ran
   role: 共享规范与脚本中心
 ---
@@ -35,12 +35,16 @@ metadata:
 
 ## 资源清单
 
+用 `path` 定位后按标题读取当前阶段和适用条款。入口先读 `SDD_PROTOCOL.md` 的 Routing & Risk Policy，按需查看阶段门禁、证据规则及专项协议。同一工作项的结论未失效时直接复用。
+
 | 路径（相对本目录） | 用途 |
 |---|---|
-| `protocol/SDD_PROTOCOL.md` | 阶段状态机（`phase × status`）、分流标准、证据与产物规范 |
+| `protocol/SDD_PROTOCOL.md` | 阶段状态机（`phase × status`）、设计/风险分流与完整 diff 复核、证据与产物规范（单一事实源） |
+| `protocol/PERFORMANCE.md` | 性能优化专用实验与验收规则，复盘模板 `templates/workitem/performance.md`，可选复算模板 `templates/workitem/summarize.py.example` |
 | `protocol/WORKSPACE_ISOLATION.md` | 独立 git worktree 隔离、跨 Agent 兼容（Antigravity / Orca / Codex / Cursor / Claude）与合回保护 |
 | `protocol/AGENT_ROUTING.md` | 角色拆分、只读审查与浏览器取证子对话路由规范 |
 | `templates/workitem/` | 工作项产物模板（`meta.yaml`、`spec.md`、`clarify.md`、`plan.md`、`data-model.md`、`tasks.md`、`review.md`、`verify.md`、`verify-log.md`、`release.md`、`subagent-prompt.md`） |
+| `templates/workitem/reproduction.md` | 异常现场与复现记录，按需摘入已有问题节或用于多轮排查 |
 | `templates/worktree.conf.example` | `.sdd/worktree.conf` 配置示例 |
 | `templates/agent-routing.yaml.example` | `.sdd/agent-routing.yaml` 配置示例 |
 | `baselines/karpathy-workflow.md` | 通用工程工作流基线（默认启用） |

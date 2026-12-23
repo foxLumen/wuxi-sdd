@@ -15,12 +15,11 @@
 
 ### 追溯链路
 
-- Spec: `workitems/{YYYYMMDD}-{feature-slug}/spec.md`
-- Plan: `workitems/{YYYYMMDD}-{feature-slug}/plan.md`（含 Observability 与回滚方案）
-- Tasks: `workitems/{YYYYMMDD}-{feature-slug}/tasks.md`
+- 验收依据为 `workitems/{YYYYMMDD}-{feature-slug}/spec.md` 或 `sketch.md`
+- 方案与任务如有则引用 `plan.md` 与 `tasks.md`，简易流在本页写明观测与回滚方式。
 - Review: `workitems/{YYYYMMDD}-{feature-slug}/review.md`（如有）
-- Verify: `workitems/{YYYYMMDD}-{feature-slug}/verify.md`（结论必须为 `pass` 或 `conditional_pass`）
-- Evidence: `workitems/{YYYYMMDD}-{feature-slug}/verify-log.md` · `evidence/`
+- Verify: `workitems/{YYYYMMDD}-{feature-slug}/verify.md`（结论必须为 `pass` 或已签字的 `conditional_pass`）
+- 证据按 `verify.md` 中的 EVID 追溯，日志和附件按需引用。
 
 ### 变更摘要
 
@@ -28,7 +27,7 @@
 
 - 运行风险:
 - 安全风险:
-- 回滚触发条件与操作步骤（引自 `plan.md` 并确认可执行）:
+- 回滚触发条件与操作步骤（如有方案则引用并核对可执行性）:
 - 条件通过风险（如适用）:
 
 ### 发布前闸门
@@ -37,7 +36,7 @@
 - [ ] 100% AC 映射到 TEST 和 EVID
 - [ ] 0 个高优先级未解决缺陷
 - [ ] 必需截图 / 录屏 / L3 / E2E 证据齐全
-- [ ] 独立代码审查结论为 `approve`（或已登记豁免理由）
+- [ ] 必审项已有独立 `approve` 且覆盖最终改动
 - [ ] 回滚路径与监控/告警项已就绪
 - [ ] 相关文档 / `docs/wiki/` 同步状态已确认
 

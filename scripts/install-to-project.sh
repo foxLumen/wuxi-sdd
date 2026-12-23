@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# version: 0.11.1
+# version: 0.14.0
 # author: harry.ran
 # 初始化或校验消费仓库的 SDD 项目配置（.sdd/），按需同步项目技能或独立资产。幂等，可重复执行。
 # 用 --with-skills 同步全部 16 个项目技能（含 wuxi-sdd-shared）。
@@ -112,6 +112,7 @@ retired=(skills-INDEX.md sdd-plugin.json rules-AGENTS.md adapters-cursor-AGENTS.
 
 # 从已发行安装器的实际输出提取摘要。清单只用于精确比对，绝不从中读取删除路径。
 manifest="$PLUGIN/scripts/known-assets.sha256"
+standalone_releases=(0.13.1 0.12.2 0.12.1 0.12.0 0.11.1 0.11.0)
 known_asset() {
   local release="$1" name="$2" digest
   [ -f "$TARGET/.sdd/$name" ] || return 1
@@ -123,6 +124,16 @@ known_asset() {
   fi
   grep -Fxq "${digest%% *}  $release/$name" "$manifest"
 }
+matched_standalone_release() {
+  local release
+  for release in "${standalone_releases[@]}"; do
+    if known_asset "$release" "$1"; then
+      printf '%s\n' "$release"
+      return 0
+    fi
+  done
+  return 1
+}
 
 copy_shared_tree() {
   local name dst
@@ -133,7 +144,7 @@ copy_shared_tree() {
       "$TARGET"/.sdd/templates/*|"$TARGET"/.sdd/baselines/*|"$TARGET"/.sdd/protocol/*|"$TARGET"/.sdd/scripts/sdd-worktree.sh)
         check_target "$dst"
         if [ -f "$dst" ] && ! cmp -s "$SHARED/$name" "$dst" &&
-           ! known_asset 0.10.x "$name" && ! known_asset 0.11.0 "$name"; then
+           ! known_asset 0.10.x "$name" && ! matched_standalone_release "$name" >/dev/null; then
           managed+=(".sdd/$name")
           echo "WARN  .sdd/$name 可能是项目定制或来源未知，保留并请核对差异。"
           continue
@@ -214,7 +225,10 @@ for name in "${assets[@]}" "${retired[@]}"; do
     # 无法证明来源的同内容副本、独立安装的资源均保留。
     if [ "$standalone_layout" = 1 ] || [ "$old_layout" = 0 ]; then
       if cmp -s "$SHARED/$name" "$dst"; then continue; fi
-      if known_asset 0.10.x "$name"; then
+      if matched_release="$(matched_standalone_release "$name")"; then
+        echo "WARN  $rel 匹配 ${matched_release}，仍会优先于共享资源。请核对独立安装并用 --standalone --dry-run 预演升级。"
+        stale=1
+      elif known_asset 0.10.x "$name"; then
         echo "WARN  $rel 匹配 0.10.x，但未确认旧版安装布局，保留并请核对。"
         stale=1
       else
@@ -243,7 +257,9 @@ if [ -f "$TARGET/.sdd/scripts/sdd-worktree.sh" ]; then
   echo "INFO  项目工作区脚本 .sdd/scripts/sdd-worktree.sh (${local_version:-版本未知})，共享脚本 ${expected_version}，插件 ${plugin_version}。"
   case "$local_version" in
     0.10.*|0.11.0) echo "WARN  此版本已被定位器拦截，请先升级或核对项目覆写。"; stale=1 ;;
-    *) if ! cmp -s "$TARGET/.sdd/scripts/sdd-worktree.sh" "$SHARED/scripts/sdd-worktree.sh"; then
+    *) if matched_standalone_release scripts/sdd-worktree.sh >/dev/null; then
+         stale=1
+       elif ! cmp -s "$TARGET/.sdd/scripts/sdd-worktree.sh" "$SHARED/scripts/sdd-worktree.sh"; then
          echo "WARN  项目工作区脚本已定制。请先审阅，可信时仅为本次命令设置 SDD_TRUST_PROJECT_SCRIPT=1。"
        fi ;;
   esac
@@ -278,6 +294,10 @@ check_effective() {
   local shared name file verify actual
   [ "$stale" = 0 ] || fail "检测到生效的旧版资源。请核对提示并升级。"
   shared="$(find_shared)" || exit 1
+  # 独立入口按随包摘要校验脚本。仅比较内容，不能把本地脚本当作已通过的覆写。
+  if [ "$shared" = "$TARGET/.sdd" ] && ! cmp -s "$shared/scripts/sdd-worktree.sh" "$SHARED/scripts/sdd-worktree.sh"; then
+    fail "独立安装的 .sdd/scripts/sdd-worktree.sh 与发行包不一致。请核对本地定制，默认工作区命令无法运行。"
+  fi
   if [ "$WITH_SKILLS" = 0 ] && [[ "$shared" == "$TARGET"/.*/skills/wuxi-sdd-shared ]]; then
     # sk --mode link 仅将链接本身放进基线，全局目录不属于当前工作树。
     if [ -L "$shared" ]; then

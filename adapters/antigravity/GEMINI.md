@@ -61,7 +61,7 @@
 ## Plan Mode 与 SDD 正交状态机对齐
 
 - Antigravity 的 **Plan Mode** 对应 SDD 的规划阶段（`phase: sketch | specify | clarify | plan | tasks | analyze`）。
-- 仅当当前 `phase` 达到 `status: completed` 时才推进到下一 `phase`；若处于 `draft` / `partial` / `awaiting_approval`，**严禁**自动进入 `phase: implement` 或修改业务代码。
+- 仅当当前 `phase` 达到 `status: completed` 时才推进到下一 `phase`；若处于 `draft` / `partial` / `awaiting_approval`，**严禁**自动进入 `phase: implement` 或修改业务代码（非 Plan Mode 下，低风险无歧义简易流且用户已显式要求实施时，草图达标可直接衔接实施，验收仍按 `SDD_PROTOCOL.md` 的风险矩阵与生效审查策略执行）。
 - 扩展流（`lane: extended`）必须完成 `phase: analyze`（`analysis.md` 结论为 `Go` / `Conditional Go`）并获用户显式批准后，方可退出规划期进入 `wuxi-sdd-implement`。
 
 ---

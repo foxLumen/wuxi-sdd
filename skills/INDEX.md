@@ -2,13 +2,13 @@
 
 ## 核心流程
 
-### 标准流（多模块 / 有设计需要）
+### 标准流（需定义业务规则、比较方案或协调模块依赖）
 
 ```text
-[wuxi-sdd-wiki:query*] → wuxi-sdd-specify → wuxi-sdd-plan → wuxi-sdd-tasks → wuxi-sdd-implement → wuxi-sdd-review → wuxi-sdd-verify → [merge] → [wuxi-sdd-wiki:sync]
+[wuxi-sdd-wiki:query*] → wuxi-sdd-specify → wuxi-sdd-plan → wuxi-sdd-tasks → wuxi-sdd-implement → [wuxi-sdd-review] → wuxi-sdd-verify → [merge] → [wuxi-sdd-wiki:sync*]
 ```
 
-> `*` 表示**内置自动触发，也支持显式单独调用**：`wuxi-sdd-specify` / `wuxi-sdd-plan` 启动时自动做 `wuxi-sdd-wiki (query)`（若项目尚未初始化 `docs/wiki/` 则轻量冷启动 `init`），合回后自动衔接统一收口 `wuxi-sdd-wiki (sync)`（无新真相与无返工时快速核对跳过）。
+> 规划路径看设计取舍（不按文件数或工期），审查与验证按 `SDD_PROTOCOL.md` 的 `lane × risk_level` 矩阵与 `policies.review_policy`（默认 `risk`，兼容 `require_independent_review: true`）决定。扩展流与高风险改动强制独立审查并正式验证；纯错别字/注释等 L0 微改可免建工作项。
 
 | 阶段 | Skill | 角色 | 路由环节键 | 产物 |
 |---|---|---|---|---|
@@ -17,20 +17,20 @@
 | 拆任务 | `wuxi-sdd-tasks` | 技术专家 | `analysis` | `tasks.md`（含并行分组 + 子智能体提示词） |
 | 实现 | `wuxi-sdd-implement` | 软件工程师 | `coding` | 代码 + 单元测试（串行或并行模式） |
 | 代码审查 | `wuxi-sdd-review` | 代码审查工程师 | `review`（强制新鲜只读） | `review.md` |
-| 验证 | `wuxi-sdd-verify` | 测试工程师 | `browser`（L3 只读取证） | `verify.md` + `verify-log.md` + `evidence/`（合回后衔接 `wuxi-sdd-wiki:sync`） |
+| 验证 | `wuxi-sdd-verify` | 测试工程师 | `browser`（L3 只读取证） | `verify.md`，按需记录 `verify-log.md` 和 `evidence/` |
 
-### 简易流（改动文件 ≤ 3 / 单点配置 / 原型）
+### 简易流（目标明确、可沿用已有做法、无新设计取舍；不限文件数）
 
 ```text
-[wuxi-sdd-wiki:query*] → wuxi-sdd-sketch → wuxi-sdd-implement → [merge] → [wuxi-sdd-wiki:sync*]
+[wuxi-sdd-wiki:query*] → wuxi-sdd-sketch → wuxi-sdd-implement → [wuxi-sdd-review] → [wuxi-sdd-verify] → [merge] → [wuxi-sdd-wiki:sync*]
 ```
 
-> 简易流中 `docs/wiki/` 存在时自动只读 `query`（不强制初始化）；合回后仅当涉及对外行为、配置或环境变化时触发 `wuxi-sdd-wiki (sync)`。
+> 低风险简易流首次通过且无必审或正式验收要求时，用 `sketch.md` 记录 `AC → TEST → EVID`，随代码同提 `meta.yaml`。中风险走正式验证，高风险另需独立审查。性能优化按 `protocol/PERFORMANCE.md` 留证。所有入口合回前先核对 `SDD_PROTOCOL.md`「合并前提」。
 
 ### 端到端闭环（新需求 A1 / 问题修复 A2）
 
 ```text
-wuxi-sdd-loop（Phase A 前置检索/原料固化与门禁 → Phase B 实现与审查 → Phase C 分层验收与三振修复 → Phase D 正式结论与 Wiki 统一收口）
+wuxi-sdd-loop（Phase A 前置检索/原料固化与门禁 → Phase B 实现与按需审查 → Phase C 复用证据、按需补验 → Phase D 核对合并前提、按需同步 Wiki）
 ```
 
 ---
@@ -39,7 +39,7 @@ wuxi-sdd-loop（Phase A 前置检索/原料固化与门禁 → Phase B 实现与
 
 | Skill | 角色 | 何时使用 | 挂载位置 |
 |---|---|---|---|
-| `wuxi-sdd-wiki` | 知识库与文档治理专员 | 五大互不重叠模式：建库（`init`）、项目级外部/在线原料摄取（`ingest` → `docs/raw/`）、开工只读检索（`query`）、交付统一收口（`sync`：一次完成对账补录 + `docs/wiki/` 归并 + `lessons.md` 经验台账）、巡检（`lint`） | **内置自动**：`constitution` 联动 `init`；`sketch`/`specify`/`plan`/`loop` 前置 `query`（标准流+无库时自动轻量冷启动）；`loop` Phase D / `verify` 合回 / `release-review` 收尾 `sync`。<br>**显式调用**：老仓深度 `init`、喂入项目级资料 `ingest`、事后补录 `sync`、定期 `lint` |
+| `wuxi-sdd-wiki` | 知识库与文档治理专员 | 五大互不重叠模式：建库（`init`）、项目级外部/在线原料摄取（`ingest` → `docs/raw/`）、开工只读检索（`query`）、交付统一收口（`sync`：一次完成对账补录 + `docs/wiki/` 归并 + `lessons.md` 经验台账）、巡检（`lint`） | **内置自动**：`constitution` 联动 `init`；`sketch`/`specify`/`plan`/`loop` 前置 `query`（仅标准流和扩展流缺库时轻量初始化）；`loop` Phase D / `verify` 合回 / `release-review` 收尾按需 `sync`。<br>**显式调用**：老仓深度 `init`、喂入项目级资料 `ingest`、事后补录 `sync`、定期 `lint` |
 
 ---
 
@@ -59,7 +59,7 @@ wuxi-sdd-loop（Phase A 前置检索/原料固化与门禁 → Phase B 实现与
 | Skill | 角色 | 何时使用 | 插入位置 |
 |---|---|---|---|
 | `wuxi-sdd-review` | 代码审查工程师 | 新鲜只读上下文审查 `git diff` 与单测有效性 | implement 之后，verify 之前 |
-| `wuxi-sdd-verify` | 测试工程师 | 需要正式证据化验证 | review 之后 |
+| `wuxi-sdd-verify` | 测试工程师 | 需要正式证据化验证 | 实现及必要的 review 之后 |
 | `wuxi-sdd-loop` | 交付闭环编排者 | 新需求或 bug 需端到端实现-验证-修复三振闭环 | 贯穿 Phase A–D |
 | `wuxi-sdd-release-review` | 发布经理 | 发布前全链路审查 + 部署后冒烟与观察窗核查（`stable` / `monitoring` / `rollback`） | verify 之后及部署上线后 |
 
@@ -76,9 +76,9 @@ wuxi-sdd-loop（Phase A 前置检索/原料固化与门禁 → Phase B 实现与
 
 | 场景 | 推荐流程 |
 |---|---|
-| 个人项目 / 快速原型（≤ 3 文件） | 简易流：`wuxi-sdd-sketch`（自动 `query*`）→ `wuxi-sdd-implement` → 合回（按需 `wuxi-sdd-wiki:sync`） |
+| 个人项目 / 明确可复用做法的小需求（不限文件数） | 简易流：`wuxi-sdd-sketch`（自动 `query*`）→ `wuxi-sdd-implement` → [按风险 `review`/`verify`] → 合回（按需 `wuxi-sdd-wiki:sync`） |
 | 需求模糊，不知从哪下手 | `wuxi-sdd-sketch`（自动前置 `wuxi-sdd-wiki:query` + 固化 `inputs/`）→ 判断后进入对应流 |
-| 需求清晰，有一定复杂度 | 标准流：`specify`（自动 `query` + `inputs/`）→ `plan` → `tasks` → `implement` → `review` → `verify` → 合回 + `wuxi-sdd-wiki:sync` |
+| 需求清晰，有一定复杂度 | 标准流：`specify`（自动 `query` + `inputs/`）→ `plan` → `tasks` → `implement` → [按策略 `review`] → `verify` → 合回后按需 `wuxi-sdd-wiki:sync` |
 | 导入项目级长期资料（第三方协议 / 行业规范 / 飞书总览） | `wuxi-sdd-wiki`（`ingest`）→ 固化至 `docs/raw/` 并提炼归并 `docs/wiki/` |
 | 缺陷修复 / 端到端交付闭环 | `wuxi-sdd-loop`（A1 新需求 / A2 问题修复，内置前置检索/原料固化、三振止损、范围外隔离与 Phase D 统一收口） |
 | 复杂 feature，多 User Story 可并行 | 标准流 + `tasks` 并行分组 + `implement` 轻量或子 worktree 并行 |
@@ -90,7 +90,7 @@ wuxi-sdd-loop（Phase A 前置检索/原料固化与门禁 → Phase B 实现与
 
 ## 核心协议与基线
 
-位于同级共享技能 `wuxi-sdd-shared/`（消费仓库 `.sdd/` 若存在同名覆写或 `--standalone` 副本则优先），AI 必须读取本地文件，不得凭记忆推断：
+位于同级共享技能 `wuxi-sdd-shared/`（消费仓库 `.sdd/` 若存在同名覆写或 `--standalone` 副本则优先），按当前阶段读取本地文件对应章节，复用本轮已核实的内容。
 
 | 文件 | 作用 |
 |---|---|
@@ -98,6 +98,7 @@ wuxi-sdd-loop（Phase A 前置检索/原料固化与门禁 → Phase B 实现与
 | `wuxi-sdd-shared/protocol/SDD_PROTOCOL.md` | 追溯链路、三档规则、状态机与验证证据契约 |
 | `wuxi-sdd-shared/protocol/WORKSPACE_ISOLATION.md` | worktree 隔离、并行边界、拆分、变基与合回协议 |
 | `wuxi-sdd-shared/protocol/AGENT_ROUTING.md` | 三条核心原则（人机拍板口、审查与浏览器硬隔离、扁平 `agent`/`model` 路由） |
+| `wuxi-sdd-shared/protocol/PERFORMANCE.md` | 性能优化与性能回退修复的基线、实验分组、复盘留存与复算协议 |
 | `wuxi-sdd-shared/baselines/karpathy-workflow.md` | 工程工作流基线（所有项目默认启用） |
 | `wuxi-sdd-shared/baselines/spring-code-style.md` / `spring-javaformat.md` | Java/Spring 基线（按 `.sdd/constitution.md` 显式启用） |
 | `wuxi-sdd-shared/scripts/sdd-resolve.sh` | 入口设置见共享技能说明。在目标工作区用 `"$SDD_RESOLVE" path <资源名>` 解析文件，`"$SDD_RESOLVE" worktree status` 查看工作区 |
@@ -130,10 +131,13 @@ docs/raw/                       # 项目级跨需求长期只读原料池（wuxi
   INDEX.md                      # 项目原料清单（SRC-xxx、来源、拉取时间、版本、快照路径）
   *.md / assets/                # 第三方协议、行业规范、旧系统说明等只读快照/提取稿（大文件/敏感件不入 git）
 
-docs/wiki/                      # 项目活知识库与经验台账（wuxi-sdd-wiki）
-  INDEX.md                      # 唯一入口索引
+docs/wiki/                      # 项目结构化活知识库与经验台账（wuxi-sdd-wiki，与 docs/raw/ 物理隔离）
+  INDEX.md                      # 分区导航入口（全局总览 / 业务体系 / 技术体系 / 决策与经验，无日期列）
+  overview.md                   # L1 全局视角：项目定位、核心业务主链路与业务↔技术唯一主映射表
   lessons.md                    # 项目级返工/踩坑台账（observing → candidate → promoted）
-  architecture.md / environment.md / glossary.md / domain/ / decisions/
+  business/                     # 按需：glossary.md + <domain>.md（业务规则、状态流转与异常口径）
+  tech/                         # 按需：architecture.md、operations.md + <module>.md（拓扑、横切不变式与源码指针，反抄写）
+  decisions/                    # 按需：关键业务与技术取舍 ADR
 
 .sdd/constitution.md            # 项目级工程宪章（wuxi-sdd-constitution）
 .sdd/worktree.conf              # 工作区隔离配置

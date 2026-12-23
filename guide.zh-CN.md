@@ -37,9 +37,9 @@ bash ../wuxi-sdd/sdd.sh doctor
 
 `sdd.sh init` 安装技能和模板。之后，编程助手按 [wuxi-sdd-wiki](skills/wuxi-sdd-wiki/SKILL.md) 的指引维护项目文档。把这些记录和代码一起纳入 Git，团队成员就能查到同一套规则和依据。
 
-**第一份需求。** 用 `wuxi-sdd-specify` 写规格时，如果项目还没有 Wiki，助手会先创建 `docs/wiki/INDEX.md` 和 `docs/wiki/lessons.md`。长期适用的渠道协议可用 `ingest` 保留版本和出处，确认过的规则写进领域页。只跟这次需求有关的资料留在工作项里。
+**第一份需求。** 用 `wuxi-sdd-specify` 写规格时，如果项目还没有 Wiki，助手会先创建分区导航 `docs/wiki/INDEX.md` 和 `docs/wiki/lessons.md`；随着首次同步确认项目边界和映射，渐进建立 `docs/wiki/overview.md`（项目定位、核心业务主链路与业务↔技术映射总表），再按需拆出 `docs/wiki/business/` 与 `docs/wiki/tech/`（技术页只写边界、横切机制与源码指针，不手抄代码或表字段明细）。长期适用的外部协议仍放在与 Wiki 物理隔离的 `docs/raw/`，避免全文检索被旧原文污染；单次需求的资料留在工作项里。
 
-**代码合并或发布后。** 助手用 `sync` 对照代码和测试结果，只更新受影响的业务规则、接口约定和设计决策。返工和回滚记录另存到 `lessons.md`，注明原因和来源工作项。之前没用 SDD 的提交也可以事后补录。
+**代码合并或发布后。** 助手用 `sync` 在最新基线上幂等对照代码和测试结果，仅按内容驱动更新受影响的业务规则、技术不变式、总览映射或设计决策。返工和回滚记录另存到 `lessons.md`，注明原因和来源工作项。之前没用 SDD 的提交也可以事后补录。
 
 **下一次开发。** 写规格、做方案或排查缺陷前，助手先查索引和相关经验，再读对应的主题页。比如准备给订单列表加“继续支付”，可以先让助手做一次只读查询。
 
@@ -51,7 +51,7 @@ bash ../wuxi-sdd/sdd.sh doctor
 
 | 下次要查什么 | 去哪里找 |
 | --- | --- |
-| 当时怎么复现，哪次复测通过了 | `workitems/<id>/` 下的规格、审查意见和验证日志。单次需求的材料放在 `inputs/` |
+| 当时怎么复现，哪次复测通过了 | `workitems/<id>/` 下的规格、审查意见和验证日志。单次需求的材料放在 `inputs/`，多轮排查现场和性能复盘按需放在 `evidence/` |
 | 当前哪些订单只能扣一次，回执超时后查哪笔支付 | `docs/wiki/` 下的领域规则、接口约定和设计决策，注明来源 |
 | 渠道协议里如何定义支付状态 | 用 `ingest` 把可跨需求复用的资料整理到 `docs/raw/`，记录版本和出处。敏感材料只保留脱敏摘要 |
 | 哪种测试以前漏过问题 | `docs/wiki/lessons.md` 记录返工原因、影响范围和来源工作项 |
@@ -108,4 +108,6 @@ bash ../wuxi-sdd/scripts/install-to-project.sh . --prune-legacy --dry-run
 | 让助手按测试驱动开发、按任务审查代码 | [Superpowers](https://github.com/obra/superpowers) |
 | 按验收条件复查实现和测试，下次改动时复用领域规则与排错经验 | [Wuxi SDD 工作流程](skills/wuxi-sdd-shared/protocol/SDD_PROTOCOL.md) |
 
-小改动可以从 `wuxi-sdd-sketch` 开始。多模块需求用 `wuxi-sdd-specify` 写规格，修复已有问题可直接调用 `wuxi-sdd-loop`。独立审查需要新的只读会话，客户端不支持时须在报告中注明自审。
+目标明确、无需新设计取舍的改动可从 `wuxi-sdd-sketch` 开始，不限文件数。需要定义规则、比较方案或协调模块依赖时用 `wuxi-sdd-specify`。排查或修复可用 `wuxi-sdd-loop`。低风险简易流首次通过且无强制审查或正式验收要求时，同提 `sketch.md` 与 `meta.yaml`，Loop 复用有效证据。
+
+新安装默认 `policies.review_policy: risk`。升级保留项目配置，`always` 或旧键 `require_independent_review: true` 均要求全量独立审查与正式验证。高风险和扩展流必须独立审查，降级自审须标明并由独立评审补齐。合并前由执行者核对验收、必要审查和授权。失败或待签字时保留工作区。
